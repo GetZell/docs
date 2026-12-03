@@ -11,12 +11,12 @@ The **Calls** workspace brings your reviewed calls and coaching insights into on
 The workspace has two views:
 
 <CardGroup cols={2}>
-  <Card title="Coaching Insights" icon="chart-line">
+  <Card title="What to work on" icon="chart-line">
     Review focus areas, coachable moments, and skill gaps from your calls.
   </Card>
 
-  <Card title="Table View" icon="table">
-    Browse your call history, filter calls, and open a full call analysis.
+  <Card title="My calls" icon="table">
+    Browse your call history, sort by score, and open a full call analysis.
   </Card>
 </CardGroup>
 
@@ -28,13 +28,27 @@ The workspace has two views:
   </Step>
 
   <Step title="Choose a View">
-    Use the view switcher at the top of the page to move between **Coaching Insights** and **Table View**.
+    Use the view switcher at the top of the page to move between **What to work on** and **My calls**. Zell remembers the view you used last.
+  </Step>
+
+  <Step title="Pick Simulations or Real calls">
+    Use the tabs below the title to switch between your simulations and your real calls.
   </Step>
 </Steps>
 
-## Coaching Insights
+## Filters
 
-Coaching Insights is designed for focused self-review. It summarizes coachable moments from your calls and groups them by skill area.
+One filter bar sits above both views. Your choices stay in place when you switch view or tab, and Zell remembers them the next time you open Calls.
+
+- **Call type:** Show only selected call types
+- **Outcome:** Show only selected call outcomes (real calls only)
+- **Call length:** Hide short calls; choose any length, or 1, 3, 5, or 10 minutes and longer (**My calls** only)
+- **Date range:** Limit the view to a specific time period
+- **Search:** Find a call by contact name, company, phone number, or email (**My calls** only)
+
+## What to work on
+
+**What to work on** is designed for focused self-review. It summarizes coachable moments from your calls and groups them by skill area.
 
 At the top of the view, you can see:
 
@@ -43,17 +57,9 @@ At the top of the view, you can see:
 - **Focus Areas:** The number of skill areas with coaching opportunities
 - **Review Progress:** Your reviewed moments compared with all available moments
 
-### Filter Insights
-
-Use the filters to narrow what you are reviewing:
-
-- **Scorecard:** Focus on calls evaluated with specific scorecards
-- **Call Source:** Show all calls, real calls, or simulations
-- **Date Range:** Limit insights to a specific time period
-
 ### Review Focus Areas
 
-Coaching Insights shows your focus areas in a single list. Select a focus area to see the related snippets from your calls beside it.
+Your focus areas are shown in a single list. Select a focus area to see the related snippets from your calls beside it.
 
 Use this view when you want to work through one skill at a time. Each focus area shows how many moments are available, and the selected focus area shows its review progress together with the matching snippets.
 
@@ -70,23 +76,30 @@ When you open a focus area, Zell shows the relevant snippets from your calls. Fr
   Reviewing moments updates your progress, making it easier to see what still needs attention.
 </Tip>
 
-## Table View
+## My calls
 
-Use **Table View** when you want to browse individual calls or open a full call analysis.
+Use **My calls** when you want to browse individual calls or open a full call analysis.
 
-You can filter the call list by:
+The table shows the call date, who the call was with, duration, call type, and score:
 
-- **Scorecard:** Show calls evaluated with selected scorecards
-- **Coaching Score:** Show all, high, medium, or low coaching scores
-- **Date Range:** Limit the list to a specific time period
+- On **Real calls**, the first column is **Contact** and the table also shows the call **Outcome**.
+- On **Simulations**, the first column is **Bot**, and the call type is the one set on the bot.
 
-The table includes the call date, customer or agent, duration, scorecard category scores, **Coaching Need**, and unread comments. **Duration** appears as its own column so you can scan call length without opening the full analysis.
+Click the **Score** header to sort calls by score; calls without a score stay at the bottom. Click a call to open its full call analysis, and use the pagination controls to move through longer lists.
 
-Click a call in the table to open its full call analysis. Use pagination controls to move through larger call lists.
+### Calls With the Same Contact
+
+When you have spoken to the same contact more than once, a small **N calls** tag appears next to their name. Click it to open the contact's history: a timeline of every call with them, the open next steps, and an **Open in CRM** button when the contact is linked to your CRM. Deal details such as stage and amount stay in your CRM.
 
 ## Call Analysis
 
 The full call analysis page shows the call recording, transcript, summary, coaching feedback, and evaluation details for an individual call.
+
+The recording player sits at the top of the page, inside the call header, so it stays in view whichever tab you open. The **Conversation** tab shows how many feedback moments the transcript has, so you know at a glance how much there is to review.
+
+### Practice From the Summary
+
+On your own calls, each scorecard category in the summary can show a **Practice it** button. Click it to start short exercises for that category. Once you have finished them, the category shows **Exercises done** instead.
 
 ### Review Video Recordings
 
@@ -94,7 +107,11 @@ For calls with video, hover over or focus the player to reveal its playback cont
 
 To resize the player, drag its lower-left resize handle. You can also focus the resize handle and use the left and right arrow keys to make the player smaller or larger.
 
+### Real-Call Details
+
 For real calls, the header also shows customer and call context when available, including the contact name or email, company, call date, duration, language, call type, and outcome. This makes it easier to confirm you are reviewing the right conversation before working through the analysis.
+
+If you have spoken to the same contact more than once, the header shows **N calls with this contact**. Click it to open the contact's history with all your calls with them.
 
 Users with the right permissions can keep real-call details up to date directly from the header:
 
@@ -107,11 +124,11 @@ Changes are saved from the header controls. If an update cannot be saved, Zell s
 
 <CardGroup cols={2}>
   <Card title="Start With Focus Areas" icon="bullseye">
-    Use Coaching Insights first to identify the skills with the most coachable moments.
+    Open **What to work on** first to find the skills with the most coachable moments.
   </Card>
 
-  <Card title="Filter by Scorecard" icon="filter">
-    Narrow insights to the scorecard that matches the call type or skill you are improving.
+  <Card title="Filter by Call Type" icon="filter">
+    Narrow insights to the call type you are working on, such as first calls or follow-ups.
   </Card>
 
   <Card title="Review in Small Batches" icon="check-check">
@@ -119,6 +136,6 @@ Changes are saved from the header controls. If an update cannot be saved, Zell s
   </Card>
 
   <Card title="Open the Full Call" icon="external-link">
-    Use Table View when you need the full conversation context behind a moment or score.
+    Use **My calls** when you need the full conversation behind a moment or score.
   </Card>
 </CardGroup>
