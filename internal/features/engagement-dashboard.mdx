@@ -1,0 +1,82 @@
+---
+title: "Engagement Dashboard"
+description: "How the internal engagement dashboard filters an account by period, workspace, stage and search"
+icon: "activity"
+---
+
+## Overview
+
+The engagement dashboard is an internal tool for Zell operators. It lists every customer account with a health score, and opens one account to show its rep stages, activity and per-user engagement.
+
+| Page | Route |
+| --- | --- |
+| All accounts | `/internal-tools/engagement?period=…` |
+| One account | `/internal-tools/engagement/{tenantId}?period=…&workspace=…` |
+
+Only users with the `INTERNAL_TOOL_ADMIN` role can open it. Every endpoint sits behind `requireAuth` and `requireInternalAdmin`, and works across tenants by design.
+
+Internal source references:
+
+- `zell-frontend/src/components/internal-tools/engagement/EngagementAccountView.tsx`
+- `zell-frontend/src/components/internal-tools/engagement/WorkspaceSelect.tsx`
+- `zell-frontend/src/components/internal-tools/engagement/useDashboardParams.ts`
+- `zell-frontend/src/components/internal-tools/engagement/useEngagementUsersTable.ts`
+- `zell-frontend/src/hooks/api-hooks/internal-tools/engagement-dashboard.ts`
+- `zell-backend-ts/src/api/internalTools/engagementDashboard/engagementDashboardRouter.ts`
+- `zell-backend-ts/src/schemas/engagementDashboardSchemas.ts`
+- `zell-backend-ts/src/services/engagementDashboard/index.ts`
+- `zell-backend-ts/prisma/queries/engagementDashboardQueries.ts`
+- `zell-backend-ts/src/services/zellAI/skills/engagementMetrics/helpers.ts`
+
+## Filters
+
+| Filter | Where | URL / request field | Default | Applies to |
+| --- | --- | --- | --- | --- |
+| Period | Header, both pages | `period` | `THIS_MONTH` | Everything on the page |
+| Workspace | Header, account page | `workspace` | All workspaces (field omitted) | Everything on the account page |
+| Stage | Users table | `status` (`engaged`, `learning`, `dormant`) | All statuses | Users table only |
+| Search | Users table | `search` (name or email, case-insensitive) | Empty | Users table only |
+
+Period and workspace live in the page URL, so a filtered view can be shared. "All accounts" links back with the period only, so the workspace resets. Stage and search are local to the table and reset the table to page 1.
+
+## Workspace Filter
+
+### When it shows
+
+The workspace dropdown appears on the account page only when the tenant has two or more workspaces. Its options come from `GET /internal-tools/tenants/{tenantId}/workspaces`. "All workspaces" removes the parameter.
+
+### What it scopes
+
+Picking a workspace keeps only users whose own `User.workspaceId` is that workspace. The same rule applies to every number on the page:
+
+| Section | How the workspace is applied |
+| --- | --- |
+| Health, rep stages, focus set, streak, focus score | Computed over the workspace's users only (`AND u."workspaceId" = …` in `queryUserEngagementFacts`). |
+| Flare sessions | Sessions whose user is in the workspace. |
+| Flare replies, feedback read, games | Feedback on calls whose user is in the workspace. |
+| Real-call score (engaged reps vs others) | Scored real calls of reps in the workspace. |
+| Users table | Users in the workspace (`workspace` on `GET /internal-tools/engagement-dashboard/users`). |
+
+A user's engagement score itself does not change with the filter. It is still computed per user for the whole tenant and only the set of users shown changes.
+
+### Edge cases
+
+- **Users without a workspace**, usually tenant admins, drop out when a workspace is picked. They count again under "All workspaces".
+- **A workspace with no eligible users** shows "No engagement data for this account." The dropdown stays, so the operator can switch back.
+- **The parameter is `workspace`, not `workspaceId`.** The frontend HTTP client adds the signed-in user's own active `workspaceId` to every request. The dashboard endpoints ignore that field, so an internal admin's own workspace never filters a customer's account.
+- **A workspace id from another tenant** is not rejected; it simply matches no users.
+
+## Endpoints
+
+| Endpoint | Query | Returns |
+| --- | --- | --- |
+| `GET /internal-tools/engagement-dashboard/accounts` | `period` | Every account's summary and health. |
+| `GET /internal-tools/engagement-dashboard/accounts/{tenantId}` | `period`, optional `workspace` | One account: summary, activity counts, real-call score by engagement. |
+| `GET /internal-tools/engagement-dashboard/users` | `period`, optional `tenantId`, `workspace`, `status`, `search`, `sortBy`, `sortDir`, `page`, `pageSize` | Paginated users with stage, engagement, last seen and activity. |
+
+## Common Debug Checklist
+
+1. Check the page URL: is `workspace=` set when it should not be, or the reverse?
+2. Confirm the users have `workspaceId` set. Users with `null` only appear under "All workspaces".
+3. Compare the numbers under "All workspaces" with the sum of the workspaces. Users without a workspace explain any difference.
+4. In the request, check the `workspace` field, not `workspaceId`. The latter is the operator's own workspace and is ignored here.
