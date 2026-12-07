@@ -29,7 +29,7 @@ Source references:
 
 <CardGroup cols={2}>
   <Card title="Report Filters" icon="filter">
-    Reports can combine report type, group, user, scorecard, and date filters.
+    Reports can combine report type, search, group, user, scorecard, and date filters.
   </Card>
 
   <Card title="Call Metrics" icon="activity">
@@ -58,3 +58,32 @@ Source references:
 The Real Calls Report list uses `GET /real-calls-reports`. It receives the unified global filter state and maps scorecard filters to `scorecardIds`, user filters to `userIds`, group filters to `groupIds`, and the selected date range to `dateFrom` and `dateTo`.
 
 The Real Calls Report Coaching Insights view uses the shared Coaching Insights tab with `source=REAL_CALL`. Its summary cards are average performance, average coaching need, and average engagement. Lower average coaching need means less remaining coaching need.
+
+## Filter Row And Search
+
+Both list views render their filters through `src/components/teamManagement/reports/reportsExpandableFilters.tsx`. The search field is always shown first. Next to it, only three filters are visible; the rest stay behind **View more**, which shows a count of active hidden filters.
+
+| Simulation Reports filter | Source | Placement |
+| --- | --- | --- |
+| Search | `ReportsSearchInput` in `reportsFilters.tsx`, placeholder "Search by bot, name or email" | Always visible, first |
+| Group | `ReportsGlobalFilters` | Visible |
+| Bot group | `MultiSelect` in `reportsFilters.tsx` | Visible |
+| Date | `ReportsDateFilter` | Visible |
+| User, scorecard | `MultiSelect` in `reportsFilters.tsx` | Behind **View more** |
+
+The Real Calls Report uses the same layout in `src/components/teamManagement/realCallsReports/realCallsFilters.tsx`: search first, then the first three of its filters (in code order), with the rest behind **View more**.
+
+Simulation Reports no longer have a **Filter by agent** (bot) dropdown. Searching by bot name replaces it. An agent selection saved in the browser from before the change is ignored.
+
+### Simulation Reports Search
+
+| Layer | Source | Behavior |
+| --- | --- | --- |
+| Input state | `src/components/teamManagement/reports/useReportSearch.ts` | Keeps the typed value locally and writes it to the persisted `search` filter after `SEARCH_DEBOUNCE_MS`. The request uses the saved value trimmed; a blank value sends no `search` parameter. |
+| Persistence | `src/components/teamManagement/reports/filterPersistence.ts` | `search` is part of `ReportsFilterState` and defaults to an empty string, so the search survives reloads with the other report filters. |
+| Request | `src/components/teamManagement/reports/useSimulationReportsModel.ts` | Sends `search` with the other filters to `GET /admin/reports/calls`. Changing the search resets the table to the first page. |
+| Validation | `src/schemas/reportSchemas.ts` (`GetReportCallsQuerySchema`) | `search` is an optional string. |
+| Parsing | `src/api/admin/report/parseFilters.ts` (`parseReportFilters`) | Copies `search` into `ReportFilters`. |
+| Query | `src/services/report/index.ts` (`ReportService.getReportCalls`) | When `search` is set, keeps only simulation calls where the bot name (`agent.name`), the user name (`user.name`) or the user email (`user.email`) contains the text, case-insensitive. The search is combined with all other filters (AND). |
+
+The Real Calls Report search uses the same `useReportSearch` hook and is sent as `search` to the real-calls list endpoint, which searches prospect and call fields rather than bot or rep fields.
