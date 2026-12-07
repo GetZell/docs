@@ -34,6 +34,17 @@ Source reference: `src/components/analysis/useCallAnalysisNavigation.ts`.
   </Card>
 </CardGroup>
 
+## Saved Heart On Coachable Snippets
+
+Each snippet card in Reports → Coachable Snippets has a heart button that opens the Add to Collection dialog for the snippet's call.
+
+- The heart is filled when the call is already in at least one call collection the user can see. Those are their own collections, plus shared ones that are not private. Admins see all collections.
+- Snippet collections are ignored. Only call collections count.
+- When filled, the tooltip reads "Already in a collection" instead of "Add to collection".
+- Adding or removing the call in the dialog refreshes the collections list, so the heart updates straight away.
+
+Source references: `src/components/teamManagement/coachingInsights/CoachingSnippetCard.tsx`, `useIsCallInCollection` in `src/hooks/api-hooks/callCollections/queries/useCallCollections.ts`.
+
 ## Current Documentation Status
 
 This page is a feature placeholder. It should be expanded with create/edit/delete behavior, permission rules, sharing behavior, and collection detail page workflows.
