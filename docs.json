@@ -128,7 +128,8 @@
             "pages": [
               "internal/features/hiring",
               "internal/features/integrations",
-              "internal/features/internal-tools"
+              "internal/features/internal-tools",
+              "internal/features/engagement-dashboard"
             ]
           },
           {
