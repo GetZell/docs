@@ -1,34 +1,151 @@
 ---
 title: "Bots"
-description: "Configure AI agents used for role-play training and practice conversations"
+description: "How practice bots work: bot vs persona, what shapes the bot on a call, creation, mood and regeneration, voice, scoring, access and the Flare write flow"
 icon: "bot"
 ---
 
 ## Overview
 
-Bots are AI agents used for training conversations. They define the simulated counterpart, scenario behavior, voice configuration, language, and scoring/evaluation setup used in practice calls.
+A **bot** is the AI counterpart a rep talks to on a practice call. In the code and database it is called an `Agent`. A **persona** is a different thing: a reusable buyer template (job title, industry, objections, problems) that a bot is generated from.
 
-## Key Concepts
+Internal source references:
 
-<CardGroup cols={2}>
-  <Card title="Agent" icon="bot">
-    The configured AI training counterpart used in simulated calls.
-  </Card>
+- `zell-backend-ts/prisma/schema/agent.prisma`, `prisma/schema/persona.prisma`
+- `zell-backend-ts/src/services/agent/` (`index.ts`, `promptBuilder.ts`, `creation/`, `regeneration/`, `moodResolver.ts`)
+- `zell-backend-ts/src/services/elevenlabs/`, `src/services/livekit/`, `src/services/voiceCoach/`
+- `zell-backend-ts/src/services/personaChat/` (text chat and cooperation engine)
+- `zell-backend-ts/src/services/zellAI/tools/writeTraining.ts`
+- `zell-frontend/src/components/admin/simulations/`
 
-  <Card title="Scenario" icon="scroll-text">
-    The sales, support, hiring, or practice situation the bot should simulate.
-  </Card>
+## Bot vs Persona
 
-  <Card title="Voice & Language" icon="mic">
-    Bot calls can be configured with voices, languages, and transcriber settings.
-  </Card>
+| | Persona | Bot |
+| --- | --- | --- |
+| What it is | A buyer template | The counterpart a rep calls |
+| Main fields | Job title, industry, company size, age range, location, objections, problems to solve, solutions, goals | Name, gender, job title, company, description, language, mood, call type, scenario (`setting`), company info, opinions, objections, goals, scorecard, voice, max call length |
+| Name shown | "Job title in industry" (unique per workspace) | A generated person's name |
+| Scope | Workspace | Workspace. Its persona, scorecard and groups must be in the same workspace. |
 
-  <Card title="Scorecard Assignment" icon="star">
-    Bots connect to scorecards so calls can be evaluated consistently.
-  </Card>
-</CardGroup>
+How they connect:
 
-## Current Documentation Status
+- A bot is **generated once** from a persona and then keeps its own copy of everything. **Editing a persona doesn't change bots that already exist.**
+- One persona can have many bots, for example the same buyer as a cold call and as a demo.
+- Deleting a persona keeps its bots.
+- A persona has no "cooperation" or difficulty setting. How cooperative the bot is comes from its mood and the scorecard's difficulty (see below).
 
-This page is a feature placeholder. It should be expanded with bot creation, assignment, voice configuration, LiveKit/Vapi behavior, and scorecard integration.
+## What Shapes the Bot on a Call
 
+The bot's instructions are built from:
+
+1. a base template chosen by **call type × mood**;
+2. the bot's identity: name, job title and company, age, hobbies, location, and whether it is the decision maker;
+3. its company info, description and a sample of up to 6 opinions;
+4. the scenario (`setting`);
+5. per call, a random sample of **up to 3 goals and 3 objections**, so two calls with the same bot play out differently.
+
+What doesn't go in:
+
+- The persona's long objections, problems and solutions lists are not sent as such. They are only used to generate the bot. Customer care bots are the exception: they get one random problem plus the solutions.
+- **Gatekeeper** bots also get the scorecard criteria, so they know what the rep needs to get past them.
+
+### Mood
+
+| Mood | Behavior |
+| --- | --- |
+| Nice | Open and cooperative |
+| Less rude | Some resistance. The default fallback template. |
+| Sassy | Pushes back, sharper tone |
+| Rude | Hardest to win over |
+
+Mood picks the template, the speaking style, the voice and turn-taking settings, and how long silence is allowed before the call ends (15–20 seconds).
+
+### Difficulty and cooperation
+
+The bot starts with a cooperation level from the **scorecard's difficulty** (beginner high, intermediate medium, advanced low; intermediate if none is set), adjusted by mood. During the call it becomes more open when the rep does well on the scorecard's signals (weighted) and the playbook. Changing a scorecard therefore changes how its bots behave on the next call.
+
+## Creating a Bot
+
+Only workspace admins can create bots (admins, internal admins, and team leads with no manager above them). Reps can't.
+
+The person creating the bot chooses: persona, call type, language, mood, gender, scorecard and groups. With no groups, the bot goes into the workspace's "General" group.
+
+Creation runs in the background in 9 steps. The bot is only saved at the end, so a failed creation leaves nothing behind.
+
+| Generated without AI | Generated by AI |
+| --- | --- |
+| Name (fits the language), company, age (within the persona's age range), hobbies, marital status, kids | Description, company info and summary, objections, opinions, scenario (cold and warm versions), goals, avatar |
+
+Gotcha: the persona's **goals are not used**. The bot's goals are written fresh by AI.
+
+After creation, everything can be edited: name, scenario, objections and so on.
+
+## Editing and Regeneration
+
+Some edits make Zell rewrite parts of the bot with AI, in the background within about a minute:
+
+| You change | Zell rewrites |
+| --- | --- |
+| Mood | Description, objections, goals, scenario. Company info and opinions are kept. |
+| Call type | Description, company info and summary, opinions, objections, goals, problems, solutions, scenario |
+| Gender | Avatar and voice |
+| Language | Scenario only. Description, goals and objections **stay in the old language**: update them too. |
+
+- **Regeneration overwrites earlier manual edits** to those fields. Only fields edited in the same save are kept. Change mood or call type first, then fine-tune the text.
+- Regeneration doesn't look at the persona again. It rewrites from the bot's current profile.
+- After a mood change, always check the new goals and objections.
+- Bots built on a custom prompt only get a new avatar.
+
+## Voice and the Call
+
+| | ElevenLabs (default) | LiveKit |
+| --- | --- | --- |
+| Used for | All bots created in the app or through Flare | Older and special bots |
+| Speech recognition | ElevenLabs realtime, with the tenant's custom vocabulary | Deepgram |
+| Random mood | Not allowed | Picked per call (cold calls: any mood; others: less rude) |
+
+- **Voice:** picked at random from the active voices for the bot's language and gender on the first call, then kept. Changing language or gender picks a new one.
+- **Opening:** the bot opens with a greeting for its language and call type. Customer care bots don't open.
+- **Length:** 60 seconds to 30 minutes per call, 30 minutes if not set. The bot warns about a minute before the end.
+- **Ending:** the bot can only hang up once the rep is wrapping up or the call is done, or after a long silence.
+
+## Scoring
+
+- Practice calls are scored with the **bot's scorecard**, in the same pipeline as real calls. A bot without a scorecard produces calls that can't be scored. See [Scorecards & Signals](/internal/features/scorecards-and-signals).
+- A call counts only if the rep spoke and there is audio.
+- In a course, a bot step is passed when the score reaches the step's pass mark (default 6, 7 or 8 depending on intensity).
+- After the call the rep lands on the call analysis page.
+
+## Who Sees Which Bot
+
+| Way in | Rule |
+| --- | --- |
+| Free training (`/personas` in the app) | Active bots in the rep's groups, plus bots with no group. Needs the voice role-play feature and free training turned on. Admins see all bots. |
+| Courses | A bot step points to the bot itself, so edits apply from the next call. Only active bots in the same workspace. |
+| Tasks, hiring assessments | Point to the bot directly |
+
+Quirk: a rep who is in no group at all sees every bot.
+
+## Testing a Bot in Text
+
+Persona Chat (`/admin/persona-chat`, admins only) lets you chat with a **bot** in text, with a chosen difficulty, to check it stays in character and raises the right objections before a customer uses it. It uses AI credits. It is close to the voice behavior, not identical: it uses the LiveKit-style instructions, not the ElevenLabs setup.
+
+## Building with Flare (MCP)
+
+Write tools are for admins and internal admins only. Call `describe_write_options` first: it lists workspaces, call types, groups, and per workspace the personas, scorecards and active bots.
+
+| Tool | Notes |
+| --- | --- |
+| `create_persona_entity`, `update_persona_entity` | Saved immediately. Workspace is required when the tenant has several. Limits: job title 80 characters, up to 20 items per list. |
+| `create_bot_entity` | Needs persona, call type, language, mood (no random), gender, scorecard and groups. Scorecard or groups can be left empty only when the user says so. The bot goes into the persona's workspace. Always an ElevenLabs bot. Waits up to 3 minutes, otherwise returns a tracking id. |
+| `get_bot_creation_status` | In progress, failed (nothing saved) or ready. Tracking expires after 1 hour. |
+| `update_bot_entity` | Pass only what changes. **A list you pass replaces the whole list**, so read the current values first. Can't change call length, voice or workspace. Mood, call type, gender and language trigger regeneration (above). |
+| `list_entity_versions`, `rollback_entity` | Every edit is versioned (avatar and voice excluded). A rollback is a new version. Restoring a bot rebuilds its voice agent and, if language or gender changes, its voice. |
+
+Nothing is deleted through Flare. To retire a bot or persona, set it inactive.
+
+## Gotchas
+
+- **Retiring a bot that is in use.** Deactivating or deleting a bot is refused while a course, task or hiring assessment uses it, unless a replacement bot is given. The replacement takes its place everywhere.
+- **Scorecards in use** by a bot can't be deleted.
+- **Cost.** Creating a bot is about 7 AI generations plus an avatar. Every regenerated field is one more.
+- **Persona edits don't reach bots.** To roll a persona change out, edit the bots or create new ones.

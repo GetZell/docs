@@ -110,6 +110,7 @@
             "group": "AI & Automation",
             "pages": [
               "internal/features/zell-ai",
+              "internal/features/workflows",
               "internal/features/notifications"
             ]
           },

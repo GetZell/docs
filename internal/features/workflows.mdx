@@ -1,0 +1,151 @@
+---
+title: "Flare Workflows"
+description: "How Flare workflows run: triggers, recipients, smart message vs structured fields, only send when, stop for good when, schedules and the time window each run covers"
+icon: "repeat"
+---
+
+## Overview
+
+A workflow runs Flare automatically and delivers the result. The owner writes what Flare should do in plain words, picks what starts it, who gets it, how it is formatted and where it goes. Every run is a normal Flare answer, built with the same tools Flare uses in chat, from the data of the person the run is for.
+
+Workflows are created and edited in the app at `/workflows`. For team leads and admins, Flare in chat, Slack, Teams and the MCP can list workflows, turn them on or off, set an end condition and stop them, but can't create one or change its other settings.
+
+Internal source references:
+
+- `zell-backend-ts/src/services/workflow/` (runner, dispatch, triggers, schedule, stop, output, audience, validation)
+- `zell-backend-ts/src/schemas/workflowSchemas.ts`
+- `zell-backend-ts/src/services/zellAI/tools/workflows.ts`
+- `zell-frontend/src/app/(auth)/workflows/`
+
+## Who Can Use Workflows
+
+| Rule | Behavior |
+| --- | --- |
+| Feature | The tenant needs Flare (`ZELL_AI`). Without it, nothing runs. |
+| Owner role | Any role that can use Flare can own a workflow for themselves. |
+| "Each person on my team" | Only team leads and admins. |
+| "When a candidate finishes" | Only admins, and the tenant needs the Hiring module. |
+| Limit | Up to 20 active workflows per owner. |
+| Owner loses access | The workflow pauses itself at its next run. |
+
+## When: Triggers
+
+| UI option | What starts a run | Extra options |
+| --- | --- | --- |
+| After a real call | A real call has been analyzed and scored. | Only these call types, only these outcomes, specific people |
+| After a practice call | A roleplay with a bot has been scored. | Specific people |
+| On a schedule | The set time arrives. | Every day, every weekday, every week (chosen days) or every month (day 1–28), at a time, in a time zone |
+| When a candidate finishes | A hiring assessment is completed and scored. | One assessment or all |
+
+Call workflows only react to:
+
+- calls that started **after** the workflow was created, so old calls are never picked up;
+- calls that started in the last 72 hours;
+- calls that are not part of a hiring assessment.
+
+The assessment trigger waits until every attempt is scored. It checks again every 2 minutes, up to 15 times.
+
+## Who: Recipients
+
+| UI option | Runs | Built from | Sent to |
+| --- | --- | --- | --- |
+| Just me | One run | The owner's data, with the owner's access | The owner |
+| Each person on my team | One run per person | Only that person's data | That person |
+
+"Each person on my team" uses the people the owner can see. For team leads, only reps and team leads count. The owner is never a recipient of their own team workflow. The owner can narrow it to specific people. With "Everyone", people who join the team later are included automatically.
+
+For call workflows, the run happens only when the call belongs to someone in the audience. With "Just me", the owner gets one result per call from anyone in the audience. With "Each person on my team", the person who made the call gets it.
+
+## What: Instructions
+
+The instructions are a brief to Flare, written as you would ask it in chat. On every run Flare also gets:
+
+- the trigger data: the call (as in "discuss this call"), the candidate report, or for schedules the local time and the period the run covers;
+- who the result is for, so it addresses that person directly when a manager set it up;
+- what Zell remembers about the rep, when the recipient is a rep;
+- manager corrections of call feedback, which Flare must not contradict.
+
+Keep conditions out of the instructions. "Only if…" belongs in **Only send when**, "until…" belongs in **Stop for good when**.
+
+## Format: Smart Message vs Structured Fields
+
+| Option | How it works | Use it when |
+| --- | --- | --- |
+| Smart message (default) | Flare's answer is sent as written. Links to sites outside Zell are removed. | The content varies from run to run, for example coaching feedback or a weekly summary. |
+| Structured fields | Flare writes its answer covering each field. A second, smaller model then splits it into the fields and puts them into the message layout. | The same fields every time, for example a scorecard-style recap, or a fixed layout in a Slack channel. |
+
+Structured fields:
+
+- Up to 10 fields. Types: Text, List, Number, Yes / No.
+- The field description tells Flare what to put there.
+- Message layout is optional. Empty means each field as a bold label with its value below. A layout can be Markdown or Slack Block Kit JSON, with values inserted as `{{placeholders}}`.
+- Placeholders available in the layout:
+
+| Trigger | Values |
+| --- | --- |
+| All | `workflow.name`, `recipient.name`, plus every field key |
+| Real or practice call | `call.title`, `call.info` (contact · company · duration), `call.date`, `call.link`, `call.practice_link`, `rep.name` |
+| Schedule | `period` |
+| Candidate finishes | `candidate.name`, `assessment.name`, `submission.link` |
+
+Button links in Slack blocks can only use trigger values or Number fields.
+
+## Only Send When
+
+This condition is judged by Flare on every run, against the same data it uses for the answer. If it is not met, Flare replies with a skip reason instead of a message: the run shows as **Skipped** with that reason, and nothing is delivered.
+
+- Use it for "skip days with no calls", "only if the call scored below 5", "alert me when someone drops below 6".
+- The run still happens, so it still counts toward the daily limit.
+- Skipped runs don't move the start of the next scheduled period (see below).
+
+## Stop for Good When
+
+This is an end condition, not a filter. When the workflow is saved, Flare turns the sentence into one database check and shows what it will check ("Zell checks: …") with today's status. After that, no AI is involved: the check runs before every run.
+
+- When it becomes true, that run is the last one. It is delivered with the closing note "🏁 Last message: you won't get this workflow any more…", even if "Only send when" would have skipped it.
+- A condition about the whole workflow ("until 31 March", "until everyone has finished the course") stops it for everyone and turns it off.
+- A condition about each person ("stop for each rep once they have finished the course") stops it only for the people it is true for. The others keep getting it.
+- Saving fails when the condition can't be checked from Zell data or the date (opinions, data Zell doesn't have, the workflow's own messages), or when it is already true for everyone.
+- The check is rebuilt only when the end condition, instructions, recipients or chosen people change.
+
+## Schedule and the Time Window
+
+Times are local to the time zone set on the workflow. A daily workflow at 17:00 Europe/Rome runs at 17:00 Rome time all year.
+
+What one scheduled run covers is **not the calendar day**. It covers the time since the last run that was actually delivered to that recipient, up to now:
+
+| Situation | Period covered |
+| --- | --- |
+| First run | One period back: 1 day (daily, weekdays), 1 week (weekly) or 1 month (monthly) |
+| Normal run | Since the previous delivered run |
+| Weekday workflow on Monday | Since Friday's run, so the weekend is included |
+| Previous run was skipped or failed | Since the last delivered run, so the skipped days are included |
+
+So "today" in a daily 17:00 workflow means "since yesterday 17:00". Write instructions as "since the last update" or "in this period", not "today". The period is given to Flare and is available as `{{period}}` in the layout.
+
+## Send To: Channels
+
+| Channel | Delivered to | Requirement |
+| --- | --- | --- |
+| In Zell | Notification bell and the results page. Always on. | None |
+| Email | The recipient's work email | None |
+| Slack message | A direct message from the Zell app to each recipient | Slack connected, same email in Slack and Zell |
+| Slack channel | A post in a public channel the owner is in | Slack connected. Only "Just me" workflows, never team workflows. |
+| Microsoft Teams message | A message from Flare in the recipient's Teams chat | Flare in Teams connected, and the recipient has messaged Flare in Teams once |
+
+## Testing, Limits and Stopping
+
+- **Preview and "Send test to me"** run the workflow on a real sample (the latest matching analyzed call, or one chosen team member). Test runs don't post to Slack channels and don't count toward the daily limit.
+- **Daily limit:** 200 runs per workflow in any 24 hours. Recipients over the limit get a run marked Skipped with "Daily limit reached".
+- **Stopping:** the owner can turn a workflow off or delete it. A recipient who stops a workflow someone else set up only stops receiving it. It turns off entirely when the last recipient stops it. Only the owner can turn it back on.
+- **Continue in Flare:** a delivered result can be opened as a Flare chat to ask follow-up questions.
+
+## Choosing the Right Setup
+
+| The customer wants | Use |
+| --- | --- |
+| "Every evening, 3 good things and 3 to improve for each rep" | On a schedule, every weekday, Each person on my team, smart message |
+| "…but not on days without calls" | Only send when: "the rep had at least one call in this period" |
+| "Alert me when a call goes badly" | After a real call, Just me, Only send when: "the call scored below 5/10" |
+| "Remind reps until they finish the onboarding course" | Stop for good when: "once they have finished the course" (each person) |
+| "Post a fixed recap to #sales" | Structured fields with a layout, Slack channel |

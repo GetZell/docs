@@ -1,36 +1,159 @@
 ---
 title: "Scorecards & Signals"
-description: "Define evaluation criteria, scoring logic, and reusable coaching signals"
+description: "How scorecards and signals score calls: data model, which scorecard a call gets, score math, versions, preview, rescoring and the Flare write flow"
 icon: "star"
 ---
 
 ## Overview
 
-Scorecards and signals define how Zell evaluates calls and training interactions. Signals are reusable evaluation criteria; scorecards combine them with weights and assignment rules.
+A **signal** is one thing Zell scores on a call, such as "Discovery" or "Next step agreed". A **scorecard** is a weighted set of signals. Every analyzed call is scored with exactly one scorecard: real calls get the scorecard whose filter matches the call, practice calls get the scorecard of the bot.
 
-## Key Concepts
+Internal source references:
 
-<CardGroup cols={2}>
-  <Card title="Signal" icon="signal">
-    A reusable evaluation criterion with detection and scoring configuration.
-  </Card>
+- `zell-backend-ts/prisma/schema/scorecard.prisma`
+- `zell-backend-ts/src/services/scoreCard/` (including `realCallScorecardResolver.ts`)
+- `zell-backend-ts/src/services/callScoring/index.ts`
+- `zell-backend-ts/src/services/feedback/` (pipeline, `signalResolver.ts`, `detectors/`)
+- `zell-backend-ts/src/services/entityVersion/`
+- `zell-backend-ts/src/services/zellAI/tools/` (`writeEntities.ts`, `writeOptions.ts`, `scoringPreview.ts`)
+- `zell-frontend/src/components/signals/`
 
-  <Card title="Scorecard" icon="star">
-    A weighted collection of signals assigned to calls, bots, or teams.
-  </Card>
+## Data Model
 
-  <Card title="Detection Method" icon="search">
-    Signals can use LLM rubric, keyword, metric, or semantic detection.
-  </Card>
+| Entity | Key fields | Scope |
+| --- | --- | --- |
+| Signal | `name`, `method`, `config`, `status` (Draft, Published, Archived) | Tenant. Signals with no tenant are the shared library and are read-only. |
+| Scorecard | `name`, `description`, `difficulty`, `isDefault`, `filter`, `isArchived` | Workspace. `scorecard.tenantId` is not used for access and is often empty. |
+| Scorecard signal | `weight` (0–100), `order` | Links one signal to one scorecard. |
 
-  <Card title="AI-Generated Scorecard" icon="sparkles">
-    Zell AI-generated scorecards are expected to create their scoring signals in the same flow as the scorecard.
-  </Card>
+Signals are reusable. One signal can sit in many scorecards, so **editing a signal changes every scorecard that uses it**, and every bot whose prompt is built from those scorecards.
 
-  <Card title="Evaluation Result" icon="clipboard-check">
-    Scorecard results feed call analysis, coaching insights, snippets, and reports.
-  </Card>
-</CardGroup>
+Weights are whole numbers from 0 to 100 and must add up to exactly 100. A weight of 0 means the signal is still evaluated and shown, but doesn't count toward the call score. `order` sets the display and evaluation order.
+
+## Detection Methods
+
+All four methods run in live scoring.
+
+| Method | How it scores | Typical use |
+| --- | --- | --- |
+| LLM rubric | The model judges the call against `description` and `rubric`. Mode **Yes / No** or **Range** (0–10). | Almost every coaching signal |
+| Keyword | Counts phrase hits, optionally only for one speaker, and maps the count to a score through bands. | Mandatory phrases, compliance wording |
+| Metric | Measures talk ratio, longest monologue, question rate or speaking time, mapped through bands. | Talk-time habits |
+| Semantic | Embedding similarity to a reference text against a threshold: pass score or fail score. | "Did they say something like X" |
+
+If one signal in a scorecard uses Range, the whole scorecard is scored on the Range scale.
+
+## Which Scorecard a Call Gets
+
+**Practice calls** always use the bot's scorecard. If the bot has none, the call isn't scored.
+
+**Real calls** use the workspace's active (not archived) scorecards. Each scorecard can have a filter on **call type**, **call outcome** and **user**, with is / is not, and / or, and one nested group.
+
+Zell picks one like this:
+
+1. Take every scorecard whose filter matches the call.
+2. If any of them is a default, use the default with the most filter conditions.
+3. Otherwise, if exactly one matches, use it.
+4. Otherwise, fall back to the workspace catch-all: the default scorecard with no filter.
+
+| Situation | Result |
+| --- | --- |
+| Several match, none is default, no catch-all | Not scored: "Multiple scorecards match call type … and none is set as default" |
+| Nothing matches and there is no catch-all | Not scored. The call shows a feedback error, or counts as unclassified when its call type or outcome is unknown. |
+
+The scorecard used is stored on the call (`metadata.scorecardId`). Two default scorecards with the same filter in one workspace are refused unless the old default is replaced in the same save.
+
+## Score Math
+
+Each signal scores from 0 to 10.
+
+| Mode | Signal result | Counts in the call score as |
+| --- | --- | --- |
+| Yes / No | Yes when the model scores 6 or more | Yes = 10, No = 0 |
+| Range | The 0–10 score. Rubric bands: poor 0–2, below average 3–4, average 5–6, good 7–8, excellent 9–10 | The score itself |
+| Keyword, Metric | The band the measured value falls in | The score itself |
+
+**Call score** = weighted average of the signals that have a score:
+
+```text
+call score = round( Σ (signal score × weight) / Σ weight )
+```
+
+Only signals with a score and a weight above 0 count. A signal with no score is left out and the other weights are scaled up. It is **not** a zero. A signal has no score when:
+
+- the rep had no reasonable opportunity to show it, or the model returned no evidence for it;
+- a keyword or metric value falls outside every band;
+- the semantic check failed or the call had no real speech.
+
+If every LLM signal comes back empty, the scoring run fails instead of saving an empty score.
+
+**Zell Score** = (10 − call score) × coachability / 10. There is no pass mark on the call score.
+
+## Practice Calls vs Real Calls
+
+Both use the same scoring pipeline and detectors. The differences:
+
+| | Real call | Practice call |
+| --- | --- | --- |
+| Scorecard | Picked by filter (above) | The bot's scorecard. Archived scorecards still score bot calls. |
+| Language | Taken from the transcript analysis | Taken from the call's settings |
+| After scoring | Follow-up jobs (CRM fill and link, recap) and the "After a real call" workflow trigger | "After a practice call" workflow trigger |
+
+Scorecard criteria also go into some bot prompts (gatekeeper bots and the persona cooperation logic). Changing a scorecard changes how those bots behave right away.
+
+## Changing a Scorecard
+
+**Old calls are never rescored automatically.** A change applies to calls analyzed after it. Earlier calls keep their old scores until someone rescores them.
+
+### Versions and rollback
+
+Every saved change to a scorecard or signal is stored as a full snapshot.
+
+| Entity | Restorable |
+| --- | --- |
+| Scorecard | Name, description, difficulty, default, filter, archived, and its signals with weights |
+| Signal | Name, config, status |
+
+- A rollback is saved as a new version, so it can be undone too.
+- Scorecards and signals are versioned separately. Rolling back a scorecard doesn't roll back edits to its signals.
+- Library signals have no versions.
+- A rollback that makes a scorecard the default again can fail if another default with the same filter exists.
+
+### Scoring preview
+
+Scoring preview shows how calls **would** score before anything is saved. It is for internal admins, through the MCP.
+
+- 1 to 25 calls at a time, about 1–3 minutes per call, 5 in parallel.
+- Compare against a draft scorecard (not saved yet), a saved scorecard (archived included), or the live scorecard as it is now.
+- The results show preview vs live score per call, or one call in detail, and two preview runs can be compared.
+- Nothing is saved to the calls. Results are kept for 60 minutes.
+- Invalid calls and calls not eligible for feedback are rejected.
+- It uses real AI spend, but doesn't take the customer's AI credits.
+
+### Rescoring
+
+| Path | Who | Scope |
+| --- | --- | --- |
+| Rescore on a call | From the call or real-calls report in the app | One call |
+| Bulk rescore | Admins, from the real-calls report | Up to 100 calls |
+
+A rescore deletes the call's evaluation and runs the full pipeline again. It picks the scorecard again from the current filters, so a call can move to another scorecard. Manager comments are kept. There is no rescore tool in the MCP.
+
+## Building with Flare (MCP)
+
+Write tools are for admins and internal admins only.
+
+1. `describe_write_options` lists, per tenant: workspaces, valid call type and outcome labels, users, difficulty values, groups, up to 100 signals (library ones marked read-only), and per workspace the personas, active scorecards and bots. Always call it first and use its exact labels.
+2. The model shows the exact change, the user confirms, and the tool is called with `confirmed: true`. There is no draft state: **a confirmed write is live immediately.**
+
+| Tool | Notes |
+| --- | --- |
+| `create_scorecard_entity` | Needs a name, a filter (or none), signals and/or new signal drafts with weights adding up to 100, and the workspace when the tenant has more than one. A default with no filter is refused unless it explicitly replaces the workspace default. Unknown call type, outcome or user labels are refused. |
+| `update_scorecard_entity` | Pass only what changes. Passing `signals` **replaces the whole list**. Can't delete or move to another workspace: archive instead. |
+| `create_signal_entity` | LLM rubric signals need a rubric. |
+| `update_signal_entity` | `config` is replaced as a whole. Tenant signals only. Archive instead of delete. |
+| `list_entity_versions`, `rollback_entity` | See versions above. |
+| `preview_scoring`, `get_scoring_preview`, `cancel_scoring_preview` | See scoring preview above. Cancel stops calls that haven't started. Calls already running still finish. |
 
 ## Zell AI Generation
 
@@ -71,6 +194,16 @@ Do not put any routing rule, context exception, exclusion, opportunity rule, or 
 
 `evaluationGuide` remains useful outside real-call scoring. The frontend labels it **User Guidelines**, displays it with `description` as fallback, and simulated persona calls use it as **What good looks like**.
 
+
+## Gotchas
+
+- **Swap a signal, lose its history.** Coaching Insights track a signal by its id. Editing a signal keeps its history; replacing it with a new signal starts from zero.
+- **Signal status doesn't stop scoring.** An archived or draft signal that is still in a scorecard is still scored. Remove it from the scorecard.
+- **Names must match exactly.** The model's answer is matched to signals by exact name. Keep names short, unique and in one language. Duplicate names are refused in preview.
+- **Same-name drafts.** A new signal draft reuses an existing signal only if both name and config are identical. Otherwise a second signal with the same name is created. Drafts created this way get no first version.
+- **Deleting.** Signals used in a scorecard and scorecards used by a bot can't be deleted. An archived scorecard stops matching real calls but still scores calls of bots that point to it.
+- **No maximum** on signals per scorecard, but `describe_write_options` shows at most 100 signals and 100 scorecards per workspace.
+
 ## Signal Design Implications
 
 - Keep names short, distinct, and in one language so exact-name routing remains unambiguous.
@@ -89,7 +222,3 @@ Do not put any routing rule, context exception, exclusion, opportunity rule, or 
 - `zell-backend-ts/src/services/personaChat/cooperationEngine.ts` uses `evaluationGuide` for simulated persona behavior.
 
 This field-flow contract was verified on August 5, 2026. If observed product behavior differs, treat that as a contract regression and investigate before changing scorecard guidance.
-
-## Current Documentation Status
-
-This internal page should eventually add source tables, score formulas, and migration behavior beyond the public [Scorecards & Signals guide](/guides/scorecards).
