@@ -1,54 +1,50 @@
 ---
 title: "Engagement Score"
-description: "Understand how Zell measures whether coaching feedback is being reviewed"
+description: "Understand how Zell measures how actively each rep works with their coaching"
 icon: "gauge"
 ---
 
 ## Overview
 
-The engagement score shows how consistently people review the coaching moments Zell surfaces from their calls.
+The engagement score shows how actively a rep works with their coaching over the **last 28 days**. It runs from `0.0` to `10.0`.
 
-It is shown from `0.0` to `10.0`:
-
-- `10.0` means all counted coaching moments were reviewed.
-- `5.0` means about half were reviewed.
-- `0.0` means no counted coaching moments were reviewed.
-
-Engagement is about reviewing coaching feedback. It is not a measure of call quality, call volume, or how often someone logs in.
+It is not a measure of call quality or call volume. A rep with great calls can still have low engagement if they never look at their feedback.
 
 ## What Counts
 
-A coaching moment counts toward engagement when Zell identifies it as a useful improvement opportunity. A moment is considered reviewed after the user opens or reads that feedback.
+Engagement looks at five things:
 
-Zell focuses this score on meaningful coaching moments, so it does not count every comment or every call. Feedback that has been marked as unhelpful is also excluded.
+| What | Counts for | Good looks like |
+| --- | --- | --- |
+| Showing up | 30% | Doing something with coaching on most workdays: at least 3 days out of 5 |
+| Finishing the daily review | 20% | Working through the feedback in the daily review, up to 10 items a day |
+| How much they do | 25% | Reading feedback, replying to it, playing the minigames, practicing with bots, asking Flare |
+| Variety | 10% | Using at least 3 of these: reviewing, replying, voting with a comment, Flare, practice calls |
+| Reading feedback quickly | 15% | Reading new feedback within a day. Feedback left for a week counts as late. |
+
+Real replies count more than a quick "ok", and practice calls count the most. Marking everything as read in one go doesn't count as reviewing.
+
+The parts multiply rather than add up, so a rep can't get a high score by doing only one thing. A rep who practices a lot but never reads their feedback still scores low.
 
 ## How To Read It
 
 | Score | Meaning |
 | --- | --- |
-| `7.0 - 10.0` | Most coaching feedback is being reviewed. |
-| `4.0 - 6.9` | Some feedback is being reviewed, but follow-up may be needed. |
-| `0.0 - 3.9` | Coaching feedback is often not being reviewed. |
+| `7.0 - 10.0` | Working with their coaching regularly. |
+| `4.0 - 6.9` | Some engagement, with gaps. Worth a check-in. |
+| `0.0 - 3.9` | Rarely engaging with coaching. Below `3.0` a warning appears next to the name. |
 
-Managers can use the score to see whether the team is closing the loop on coaching, not just generating feedback.
+A score of `0.0` means no coaching activity at all in the 28 days.
 
 ## Why It May Change
 
-The score can change when:
-
-- A user reviews new coaching feedback.
-- New coachable moments are found from recent calls.
-- Filters change, such as date range, scorecard, call source, user, or group.
-- Previously counted feedback is marked as unhelpful and excluded.
-
-## Example
-
-If Zell surfaces 10 counted coaching moments for a user and they review 7 of them, their engagement score is `7.0`.
-
-If a team has 40 counted coaching moments and 30 have been reviewed, the team engagement score is `7.5`.
+- It always covers the 28 days up to today, or up to the end of the selected date range. It moves a little every day as old activity drops out.
+- Choosing a shorter date range doesn't shorten the 28 days.
+- When a date range is set, Zell also compares it with the 28 days before the range starts.
 
 ## Best Practices
 
-- Review coaching moments soon after calls while the conversation is still fresh.
-- Use date filters to compare recent engagement against previous periods.
-- Look at low engagement together with performance scores. A low score often means the person is not seeing the feedback that could help them improve.
+- Open the daily review on most workdays, even briefly: showing up counts the most.
+- Read new feedback within a day while the call is still fresh.
+- Reply when you disagree or have a question instead of only reading.
+- Look at low engagement together with performance. A low score often means the rep isn't seeing the feedback that could help them improve.

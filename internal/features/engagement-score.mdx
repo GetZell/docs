@@ -1,22 +1,19 @@
 ---
 title: "Engagement Score"
-description: "Understand how Zell calculates coaching engagement from read coachable snippets"
+description: "How Zell calculates engagement from five weighted activity signals over 28 days"
 icon: "gauge"
 ---
 
 ## Overview
 
-The engagement score measures whether users read the coachable feedback Zell surfaced for them. It is not a general activity score, login score, call volume score, or performance score.
+The engagement score measures how actively a rep works with their coaching over the last 28 days: how often they show up, whether they finish their daily review, how much they do, in how many places, and how quickly they read new feedback. It is not a call volume or performance score.
 
-The score is shown on a `0.0` to `10.0` scale:
-
-- `10.0` means all counted coachable snippets were read.
-- `5.0` means half of the counted coachable snippets were read.
-- `0.0` means none were read, or there were no eligible snippets.
+It is shown from `0.0` to `10.0` with one decimal. Since 16 September 2026 it replaces the old "read coachable snippets / surfaced snippets" ratio.
 
 Internal source references:
 
-- `zell-backend-ts/prisma/queries/coachingInsightsQueries.ts`
+- `zell-backend-ts/src/services/coachingInsights/engagement.ts` (weights, targets, formula)
+- `zell-backend-ts/prisma/queries/coachingInsightsQueries.ts` (`queryEngagementPillars`)
 - `zell-backend-ts/src/services/coachingInsights/index.ts`
 - `zell-frontend/src/components/teamManagement/coachingInsights/CoachingInsightsStats.tsx`
 - `zell-frontend/src/components/teamManagement/coachingInsights/TeamPerformanceRow.tsx`
@@ -40,155 +37,75 @@ The frontend formats member engagement with one decimal. The member row's engage
 
 Member rows also show a critical-engagement warning next to the name when a member's engagement is below `3`.
 
-## Eligible Snippets
+## Time Window
 
-Only coachable snippets count toward engagement. For team-level engagement and overview member-list engagement, the backend applies the full eligibility set below.
+Engagement always looks at the **28 days** ending at the filter's end date, or now when there is none. The filter's start date does not shorten it.
 
-| Rule | Backend condition |
+| Value | Window |
 | --- | --- |
-| Tenant scope | Call workspace belongs to the requested tenant. |
-| Valid call | `Call.valid = true`. |
-| Regular user only | Call owner has `role = USER` and `isTestUser = false`. |
-| Optional user filter | `Call.userId IN filters.userIds`. |
-| Optional scorecard filter | Agent scorecard or call metadata scorecard matches `filters.scorecardIds`. |
-| Optional source filter | `Call.source = filters.source`. |
-| Optional date filter | `Call.startedAt >= dateFrom` and/or `Call.startedAt <= dateTo`. |
-| Coachable score | `SnippetEvaluation.score <= 5`. |
-| High coachability | `SnippetEvaluation.coachability > 5`. |
-| Not disliked | No `EvaluationVote` for the feedback comment with `voteType = DISLIKE`. |
+| Current engagement | 28 days ending at `dateTo`, or now |
+| Previous engagement | 28 days ending at `dateFrom`. Only when both `dateFrom` and `dateTo` are set. |
 
-A snippet is counted as read when the same eligible snippet has a feedback comment with `CallComment.readAt IS NOT NULL`.
+Only regular reps count: `role = USER` and not a test user.
 
-Member detail uses the same snippet score, coachability, dislike, source, date, and scorecard rules for the selected `userId`. It scopes directly to `Call.userId = userId` and does not repeat the `role = USER` / `isTestUser = false` guard in that query. In the normal UI flow, the selected member comes from the overview list, which already applies the regular-user guard.
+## What Counts as Activity
 
-## Daily Cap
+| Surface | Activity | Points |
+| --- | --- | --- |
+| Review | Reading feedback on the rep's own valid call | 1, plus 2.5 when it was answered as a drill (minigame) |
+| Reply | Replying to feedback on their own call | 1 for an acknowledgement, 4 for a real reply |
+| Vote | A vote on feedback with written text | 3 |
+| Flare | A message the rep sends to Flare | 2 |
+| Simulation | A valid practice call | 5 |
+| Comment | Feedback the user wrote as a reviewer | 3 |
 
-Engagement intentionally caps the number of surfaced snippets per user so one user with many coachable moments does not dominate the team score.
+Reads less than 2 seconds after the rep's previous read are ignored, so "mark all as read" doesn't count as reviewing.
 
-The constant is:
+## The Five Pillars
 
-```ts
-COACHING_DAILY_SURFACED_LIMIT = 10;
-```
+| Pillar | Weight | Measures | Full marks at |
+| --- | --- | --- | --- |
+| Consistency | 30% | Weekdays (Mon–Fri) with any activity, out of the weekdays in the window | Active on 60% of weekdays |
+| Follow-through | 20% | On days with reviews, reads credited up to 10 per day, divided by (review days × 10) | 10 reviews on every review day |
+| Depth | 25% | Total points: `1 − e^(−points / 25)` | Rises quickly, then flattens: 25 points ≈ 0.63, 75 points ≈ 0.95 |
+| Breadth | 10% | Number of different surfaces used | 3 surfaces |
+| Freshness | 15% | Median hours from feedback created to read | Within 24 hours. Falls to the minimum at 7 days. |
 
-The cap is calculated in `dailySurfacedCap()`:
+Each pillar is capped between `0.05` and `1`.
+
+## Formula
 
 ```text
-if dateFrom or dateTo is missing:
-  cap = 10
-else:
-  days = max(1, ceil((dateTo - dateFrom) / 1 day) + 1)
-  cap = 10 * days
+engagement = 10 × consistency^0.30 × followThrough^0.20 × depth^0.25 × breadth^0.10 × freshness^0.15
 ```
 
-Examples:
+This is a weighted geometric mean, rounded to one decimal. Because the pillars multiply, one very weak pillar pulls the whole score down: a rep can't reach a high score with lots of one activity alone.
 
-| Date range | Per-user cap |
+| Situation | Score |
 | --- | --- |
-| No full date range | `10` |
-| Exact same timestamp | `10` |
-| Same calendar date with different start/end times | `20` |
-| `2026-06-01T00:00:00Z` to `2026-06-08T00:00:00Z` | `80` |
+| No activity at all in the 28 days | `0.0` |
+| Any activity, every pillar at its minimum | `0.5` |
+| Every pillar at full marks | `10.0` |
 
-The cap is applied per user before team totals are aggregated.
-
-## Team Formula
-
-`queryTeamEngagement()` first groups eligible snippets by user, then caps each user's totals:
-
-```text
-cappedTotalSnippets = min(userTotalSnippets, cap)
-cappedTotalRead = min(userTotalRead, cappedTotalSnippets)
-```
-
-The team totals are the sum of those capped per-user values:
-
-```text
-teamTotalSnippets = sum(cappedTotalSnippets)
-teamTotalRead = sum(cappedTotalRead)
-```
-
-The service returns the displayed score:
-
-```text
-avgEngagement =
-  teamTotalSnippets > 0
-    ? round((teamTotalRead / teamTotalSnippets) * 100) / 10
-    : 0
-```
-
-This converts a read ratio into a `0.0` to `10.0` score and rounds to one decimal.
-
-Example:
-
-| User | Eligible snippets | Read snippets | Cap | Counted snippets | Counted read |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| A | 12 | 8 | 10 | 10 | 8 |
-| B | 4 | 2 | 10 | 4 | 2 |
-| C | 0 | 0 | 10 | 0 | 0 |
-
-```text
-teamTotalSnippets = 10 + 4 = 14
-teamTotalRead = 8 + 2 = 10
-avgEngagement = round((10 / 14) * 100) / 10 = 7.1
-```
-
-## Member Formula
-
-Member engagement is calculated in two places:
-
-- `queryPerUserEngagement()` calculates the value shown in the overview member list.
-- `getMemberDetail()` calculates the selected user's detail value from signal snippet counts.
-
-Both use the same read-ratio and cap formula:
-
-```text
-totalSnippets = min(eligibleSnippetCount, cap)
-totalRead = min(readEligibleSnippetCount, totalSnippets)
-engagement =
-  totalSnippets > 0
-    ? round((totalRead / totalSnippets) * 100) / 10
-    : 0
-```
-
-`getMemberDetail()` gets snippet and read counts per signal, sums them, applies the cap, and then computes the same ratio. It also computes `previousEngagement` for the immediately preceding period when the request includes both `dateFrom` and `dateTo`.
-
-## Previous Period
-
-Previous-period engagement is only returned when both date boundaries exist.
-
-The previous period is built by subtracting the exact current duration:
-
-```text
-duration = dateTo - dateFrom
-previousDateFrom = dateFrom - duration
-previousDateTo = dateFrom
-```
-
-The same filters, eligibility rules, dislike exclusion, and caps apply to the previous period.
-
-If the previous period has no counted snippets, `previousAvgEngagement` or `previousEngagement` is `null`, not `0`.
+The team value on the overview is the average of the listed members' scores, where a member with no activity counts as `0`.
 
 ## Edge Cases
 
 | Case | Result |
 | --- | --- |
-| No eligible snippets | Engagement is `0` for the current period. |
-| Previous period has no eligible snippets | Previous engagement is `null`. |
-| Only `dateFrom` or only `dateTo` is set | Date filtering still applies, but the cap falls back to `10`. |
-| User has more eligible snippets than the cap | Only up to the cap count toward the denominator. |
-| User has more read snippets than capped total snippets | Read count is capped at the capped denominator. |
-| Feedback has any dislike vote | The snippet is excluded from both denominator and numerator. |
-| Test users/admin-owned calls | Excluded by `role = USER` and `isTestUser = false`. |
+| Rep has activity but never read feedback | Follow-through and freshness are at their minimum. |
+| Filter covers fewer than 28 days | Engagement still uses 28 days. |
+| No `dateFrom` | No previous engagement. |
+| Previous window has no activity | Member: previous engagement `0`. Overview: `null` only when there are no members. |
+| Test users, admins, team leads | Not scored. |
 
 ## Common Debug Checklist
 
-When a reported engagement score looks wrong, check:
+When a rep's engagement looks wrong, check:
 
-- Whether the feedback comment has `readAt` set.
-- Whether the snippet has `score <= 5` and `coachability > 5`.
-- Whether any `DISLIKE` vote exists for the feedback comment.
-- Whether the call is valid and belongs to the tenant workspace.
-- Whether the call owner is a regular non-test user.
-- Whether active filters exclude the call by user, scorecard, source, or date.
-- Whether the per-user daily cap is reducing the denominator.
+- Which 28 days the score covers (the filter's end date).
+- Whether reads were bulk reads less than 2 seconds apart.
+- Whether the calls are valid and belong to the rep.
+- How many weekdays the rep was active: consistency carries the most weight.
+- The median time to read new feedback: a backlog read late drags freshness down.
+- Whether the user is a regular, non-test rep.
