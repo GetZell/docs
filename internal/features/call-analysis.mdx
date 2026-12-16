@@ -33,6 +33,19 @@ Call Analysis preserves breadcrumb context when opened from call collections or 
 
 Source reference: `src/components/analysis/useCallAnalysisNavigation.ts`.
 
+## Summary Text Formatting
+
+Generated summaries and feedback explanations can contain literal escape characters, such as `\"`, `\'`, or `\n`, including in older saved calls. `ExplanationText` cleans these up at display time. It turns escaped and real line breaks into line breaks and removes one or more backslashes before a quote or apostrophe. Transcript references such as `[#12]` still become clickable timestamps.
+
+This is display-only. Stored analysis is not rewritten, and calls do not need to be regenerated. The component does not add paragraph breaks that the generated text does not contain.
+
+The same component renders the call summary, feedback cards, score reasons in call review, and the assessment attempt score summary.
+
+Source references:
+
+- `src/components/aiFeedback/analysis/components/explanationText.tsx`
+- `src/components/aiFeedback/analysis/components/explanationText.test.tsx`
+
 ## Recording Playback
 
 When a call includes video, Call Analysis displays the recording in a floating player alongside the shared waveform controls. Users can drag the player by its top grip and resize it from the bottom-left corner grip. The player starts at 320 pixels wide, with a usual minimum of 240 pixels. Its maximum size follows both the available viewport width and height instead of a fixed 640-pixel cap. It can shrink below the minimum in a smaller viewport. With the resize handle focused, the left and right arrow keys change the width in 20-pixel steps.
