@@ -196,8 +196,10 @@ Submitting an answer goes to `/calls/inbox-snippets/{feedbackId}/answer`.
 If the feedback was unread, submission marks it read. Correct non-passive answers receive the interaction bonus XP in addition to the standard feedback-read XP. Re-answering the same already-read item does not award XP again.
 
 <Note>
-The answer mutation intentionally does not immediately invalidate the inbox query. This keeps the reveal/coaching state visible until the rep clicks continue.
+The answer mutation intentionally does not immediately invalidate the inbox query. This keeps the reveal/coaching state visible until the rep clicks continue. Replies only mark the inbox query stale, and the query does not refetch on window focus or reconnect, so a reply conversation is not replaced by the next card.
 </Note>
+
+After an answer, continue is disabled while the rep has an unsent reply or a reply/Flare answer is pending. This is frontend gating only; it does not change the plan, read state, or XP. See [Feedback Inbox](/internal/features/feedback-inbox#reply-activity-and-continue).
 
 ---
 
@@ -211,6 +213,8 @@ The answer mutation intentionally does not immediately invalidate the inbox quer
 | Why are strong examples shown? | The plan tries to include positives as about 20% of the daily plan when positive candidates exist. |
 | Why is the same call moment not repeated? | The pool deduplicates by call and transcript index, preferring direct reviewer feedback. |
 | Why is multiple choice unavailable for some feedback? | It only applies to negative snippets on a flagged rep transcript line. |
+| Why is continue disabled after answering? | The reply box has unsent text, or a reply or Flare answer is still pending. Send or clear the text, or wait. A Flare timeout or stream error also clears the pending state. |
+| Why does switching tabs not move to the next card? | The inbox query does not refetch on window focus or reconnect, and replies do not refetch it. Only continue fetches the next item. |
 | Why does progress stop at 10 when more cards exist? | 10 is the visible daily goal. The backend plan can include up to 30 items, and extra reps unlock the remaining items. |
 
 ---
