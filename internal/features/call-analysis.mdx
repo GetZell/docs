@@ -97,6 +97,21 @@ Source references:
 - `src/components/analysis/transcript/CoachingRail.tsx`
 - `src/components/analysis/transcript/cardLayout.ts`
 
+## Summary and Feedback Text Formatting
+
+The Summary tab and the category feedback explanations both render through `ExplanationText`. Before rendering, it turns literal newline escapes (`\n`, `\r\n`, `\r`) and real carriage returns into line breaks, and removes backslashes in front of quotes (`\"` becomes `"`). The text uses `whitespace-pre-line`, so line breaks and blank lines stay visible while repeated spaces collapse.
+
+The fix runs in the browser at render time. Older saved summaries display correctly without regenerating the analysis or migrating stored data.
+
+Transcript references such as `[#12]` or `[#12-#14]` become clickable timestamp badges when the transcript index has a start time. References that cannot be resolved stay as plain text. When feedback items are passed in, each one with a `transcriptIndex` that the text does not already reference gets an extra timestamp badge at the end.
+
+Source references:
+
+- `src/components/aiFeedback/analysis/components/explanationText.tsx`
+- `src/components/aiFeedback/analysis/components/explanationText.test.tsx`
+- `src/components/aiFeedback/analysis/summary.tsx`
+- `src/components/aiFeedback/analysis/components/feedbackCard.tsx`
+
 ## Key Concepts
 
 <CardGroup cols={2}>
