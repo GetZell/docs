@@ -1,0 +1,102 @@
+---
+title: "Connect HubSpot"
+description: "Import HubSpot call recordings into Zell and send Zell meeting summaries to HubSpot"
+icon: "hubspot"
+---
+
+## Overview
+
+The HubSpot integration has two optional workflows for recorded conversations:
+
+- **Auto-import call recordings** brings recorded HubSpot calls into Zell for transcription, scoring, and coaching.
+- **Export meeting summaries** sends calls and meetings recorded in Zell to HubSpot with an AI summary, the recording, and the full transcript.
+
+A tenant admin turns each workflow on or off.
+
+## Before You Start
+
+- **Zell admin access**: only tenant admins can see and manage integrations in Zell.
+- **Matching emails**: each Zell user needs the same email address as their HubSpot owner. Zell uses it to assign imported calls and exported activities to the right person.
+
+## Setup Steps
+
+<Steps>
+  <Step title="Open HubSpot settings">
+    At the bottom of the left sidebar, click **Settings**, then open **Integrations** → **HubSpot**.
+  </Step>
+
+  <Step title="Connect HubSpot">
+    Click **Connect to HubSpot** and approve the access Zell asks for. This includes contacts, companies, deals, owners, and call transcripts.
+
+    <Warning>If HubSpot was connected before these permissions were added, disconnect and connect it again. Otherwise Zell cannot read owners for call import or write transcripts for meeting export.</Warning>
+  </Step>
+
+  <Step title="Choose your workflows">
+    Turn on the workflows your team wants:
+
+    - **Auto-Import Call Recordings**. You can also set a minimum call duration from 0 to 600 seconds. The default is 60 seconds.
+    - **Export Meeting Summaries to HubSpot**.
+  </Step>
+</Steps>
+
+## Import HubSpot Calls into Zell
+
+When auto-import is on, Zell checks HubSpot every 15 minutes. It imports completed calls that have a recording and are at least the minimum duration. The first check looks back over the last 7 days.
+
+Each call is assigned to the Zell user whose email matches the HubSpot owner of the call. It is then transcribed and scored like any other call.
+
+A call is not imported if:
+
+- It has no recording, is not completed, or is shorter than the minimum duration.
+- Its HubSpot owner does not match a Zell user.
+- It was already imported, or the same conversation already reached Zell from another source, such as the Meeting Recorder.
+- It is a Call that Zell itself created in HubSpot during meeting export.
+
+## Send Zell Recordings to HubSpot
+
+When meeting export is on, Zell sends each recorded call or meeting to HubSpot after it is transcribed. Calls that Zell imported from HubSpot are not sent back. Export does not wait for coaching feedback.
+
+Zell keeps two linked activities in HubSpot:
+
+- A **Meeting** with an AI summary, key notes, the topics discussed, and a link to the recording in Zell. Next steps appear as a topic only when they were discussed explicitly.
+- A companion **Call** with the recording and the full transcript in HubSpot's transcript viewer.
+
+<Note>HubSpot only accepts transcripts from other apps on Calls. That is why Zell puts the summary on the Meeting and the recording and transcript on a companion Call.</Note>
+
+The transcript uses the language Zell detected during transcription. The summary is written in the main language of the conversation.
+
+## Meetings, Contacts, and Deals
+
+Zell first looks for a HubSpot Meeting owned by the same person that overlaps the recorded time.
+
+- If such a Meeting exists, Zell adds its summary below the existing notes.
+- If no Meeting exists, Zell creates one named **Zell summary**.
+- If the Zell summary is already there, Zell does not add it again.
+
+HubSpot contacts whose email matches an external participant are linked to the companion Call and to a Meeting that Zell creates. Internal participants are left out, and Zell does not create missing contacts.
+
+When Zell links the conversation to a HubSpot deal, both the Meeting and the companion Call are linked to that deal.
+
+## Duplicates and Retries
+
+Zell remembers the Meeting, Call, and transcript it created, so a retry does not create them twice. If a summary was sent earlier without a transcript, Zell adds the missing Call and transcript without writing a new summary. Temporary errors are retried automatically.
+
+## Troubleshooting
+
+If a HubSpot call does not appear in Zell, check that:
+
+- Auto-import is on.
+- The call is completed, has a recording, and meets the minimum duration.
+- The HubSpot owner has the same email as a Zell user.
+- HubSpot was reconnected after new permissions were added.
+
+If a Zell recording does not appear in HubSpot, check that:
+
+- Meeting export is on.
+- The recording has finished transcription in Zell.
+- The Zell user has the same email as a HubSpot owner. If your HubSpot account has only one owner, Zell uses that owner.
+- HubSpot was reconnected after new permissions were added.
+
+## Related
+
+To call your HubSpot call tasks with live coaching, see [Live Coach](/guides/live-coach).

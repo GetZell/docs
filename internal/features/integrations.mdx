@@ -28,7 +28,7 @@ Integrations connect Zell to external tools for calls, scorecards, notifications
   </Card>
 
   <Card title="HubSpot" icon="contact">
-    CRM metadata can appear in call titles, contact names, and company context.
+    Imports recorded HubSpot calls, exports Zell recordings with summaries and transcripts, and adds CRM context.
   </Card>
 
   <Card title="tl;dv" icon="video">
@@ -106,6 +106,77 @@ Source: `src/app/(auth)/settings/tenant/[tenantId]/cloudtalk/CloudtalkCallsList.
 | Why is the client empty? | The call has no tag, or the first tag has no second part after `/`. |
 | Can a call be imported again after deleting it in Zell? | Yes. Duplicate detection only checks existing real calls. |
 | Does Zell use CloudTalk webhooks? | No. Zell polls every 15 minutes. |
+
+## HubSpot Integration
+
+HubSpot has two tenant-level workflows for recorded conversations: importing recorded HubSpot calls into Zell, and exporting recorded Zell calls back to HubSpot. Admins turn them on at `/settings/tenant/:tenantId/hubspot` under `Auto-Import Call Recordings` and `Export Meeting Summaries to HubSpot`. Customer setup is covered in [Connect HubSpot](/guides/hubspot-integration).
+
+**OAuth scopes**
+
+Each tenant connects through HubSpot OAuth, and Zell uses that tenant's access token for CRM records, transcripts, and associations. The required scopes include `crm.objects.owners.read`, `crm.objects.contacts.write`, and `crm.extensions_calling_transcripts.write`. Call import refuses to turn on without the owners scope, and meeting export skips with `missingScope` without the contacts-write and transcripts-write scopes. Older connections must reconnect to get them.
+
+Source: `src/services/integration/hubspot.ts`, `src/services/integration/hubspotCallImport.ts`, `src/services/integration/hubspotMeetingExport.ts`
+
+**Meeting export**
+
+After transcription, call processing queues a `hubspotExportMeeting` job (job ID `hubspot-export-meeting-<callId>`) when the tenant enabled export, the call has a recording, and its `metadata.audioSource` is any known source except `hubspot`. This is not limited to Meeting Recorder calls: Aircall, Teams, tl;dv, and other recorded imports are exported too. The settings copy still says "captured by the Zell meeting recorder". Export runs before the validity check and feedback generation, so it does not wait for coaching feedback.
+
+The export creates or updates:
+
+- A HubSpot Meeting titled `Zell summary` with the recap (summary, key notes, topics) and a link to the call in Zell.
+- A companion HubSpot Call with HubSpot's native transcript and authenticated recording review.
+
+HubSpot's transcript API attaches third-party transcripts to Calls, so the Meeting and the companion Call are separate activities on purpose. Transcript utterances use the call's detected language, falling back to `en-US`. The recap comes from `CallRecapService` and adds a next-steps topic only when next steps were discussed explicitly.
+
+The owner is the HubSpot owner whose email matches the Zell user. If the portal has exactly one owner, Zell uses that owner. Otherwise the export skips with `noOwner`. Contacts are matched by the external participant emails stored on the call. Zell does not create contacts.
+
+Source: `src/services/callProcessing/index.ts`, `src/services/callProcessing/callRecap.ts`, `src/services/integration/hubspotMeetingExport.ts`, `src/common/types/audioSource.ts`
+
+**Recording callback**
+
+The companion Call uses HubSpot's authenticated recording callback. It is an app-level setting in the Zell HubSpot app, pointing at `/integrations/hubspot/authenticated-recordings/{externalId}`. The backend never registers or changes it. The endpoint only returns a short-lived recording URL when the request's app ID and portal ID match the tenant's HubSpot connection.
+
+Source: `src/api/integration/hubspotRouter.ts`, `src/services/integration/hubspotMeetingExport.ts`
+
+**Export and CRM enrichment order**
+
+Export and CRM enrichment are separate `webhook-processing` jobs, each with five attempts and exponential backoff:
+
+1. `hubspotExportMeeting` creates or recovers the Meeting, companion Call, and transcript, and stores their HubSpot IDs on the Zell call.
+2. When the export handler finishes, it queues `fillHsCrm` (job ID `hubspot-enrich-meeting-<callId>`).
+3. CRM enrichment selects the deal, stores `metadata.hubspot.dealId`, updates the configured deal properties, and links the stored Meeting and companion Call to the deal.
+
+Calls that are not eligible for export get `fillHsCrm` after feedback generation instead. This order keeps the two jobs from reading stale metadata at the same time. A retry with an existing `hubspotMeetingId` also retries the Meeting-to-deal link.
+
+Source: `src/jobs/handlers/webhookProcessing.ts`, `src/services/feedback/index.ts`, `src/services/integration/hubspot.ts`
+
+**Duplicates and retries**
+
+Deterministic job IDs prevent duplicate active export and enrichment jobs for the same call. Export stores `hubspotMeetingId`, `hubspotTranscriptCallId`, and `hubspotTranscriptId` in call metadata. When `hubspotTranscriptCallId` is missing, Zell searches HubSpot for a Call whose `hs_call_external_id` is the Zell call ID before creating one.
+
+To find an existing Meeting, Zell searches the owner's meetings from 5 minutes before the call start to 5 minutes after its end. It updates an overlapping Meeting instead of creating another. If that Meeting already links to the Zell call, Zell does not write the recap again. Otherwise it appends the recap below the existing notes, or replaces its own earlier recap.
+
+Source: `src/services/integration/hubspotMeetingExport.ts`, `src/ports/adapters/hubspotAdapter.ts`, `src/services/integration/hubspotCallDedup.ts`
+
+**Call import**
+
+The scheduled `hubspot-sync-calls` job runs every 15 minutes for tenants with call import on. It searches calls modified since the watermark that are completed, have a recording, and meet the minimum duration (default 60 seconds). The first sync looks back 7 days. Each run imports at most 10 new calls per tenant and keeps a 10-minute watermark overlap. If a tenant's sync throws, the scheduled job fails after the other tenants finish, and that tenant's watermark does not advance.
+
+Imports skip calls already stored as `metadata.hubspotCallId`, companion Calls whose `hs_call_external_id` is a Zell call ID, calls whose external ID matches another provider's ID, and calls the same user already has in Zell within the deduplication window. This keeps Zell's own companion Calls from coming back through import. Imported calls store `metadata.audioSource = "hubspot"`.
+
+Source: `src/services/integration/hubspotCallImport.ts`, `src/ports/adapters/hubspotAdapter.ts`, `src/jobs/workers.ts`
+
+### HubSpot Edge Cases for Employee Q&A
+
+| Question | Accurate answer |
+| --- | --- |
+| Why does one Zell recording create both a Meeting and a Call in HubSpot? | HubSpot only attaches third-party transcripts and recording review to Calls. Zell keeps the recap on the Meeting and adds a companion Call for the transcript. |
+| Are only Meeting Recorder calls exported? | No. Any recorded call whose source is not `hubspot` is exported once the tenant turns export on. |
+| Does transcript export wait for coaching feedback? | No. It is queued right after transcription. |
+| Why can deal fields update after the activities appear? | CRM enrichment is queued after export so it can link the stored Meeting and companion Call to the chosen deal. |
+| What if linking the Meeting to the deal fails after the Meeting was created? | The retry sees the stored Meeting ID and retries the deal link. |
+| Can Zell re-import its own companion Call from HubSpot? | No. Import recognizes the Zell call ID in `hs_call_external_id` and skips it. |
+| What should support check when recording review fails in HubSpot? | That meeting export is on, HubSpot was reconnected with the transcript scopes, and the Zell HubSpot app's authenticated recording callback points at the production backend. |
 
 ## Microsoft Teams Integration
 
