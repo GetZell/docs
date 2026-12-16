@@ -1,6 +1,6 @@
 ---
 title: "Integrations"
-description: "Connect Zell with Gong, Slack, Aircall, CloudTalk, HubSpot, tl;dv, and calling providers"
+description: "Connect Zell with Gong, Slack, Aircall, CloudTalk, HubSpot, tl;dv, Meeting Recorder, and calling providers"
 icon: "plug"
 ---
 
@@ -37,6 +37,10 @@ Integrations connect Zell to external tools for calls, scorecards, notifications
 
   <Card title="Microsoft Teams" icon="video">
     Imports Teams meeting recordings through Microsoft Graph recording subscriptions.
+  </Card>
+
+  <Card title="Meeting Recorder" icon="calendar">
+    Connects Google or Outlook calendars so a meeting bot records external meetings.
   </Card>
 </CardGroup>
 
@@ -177,6 +181,99 @@ Source: `src/services/integration/hubspotCallImport.ts`, `src/ports/adapters/hub
 | What if linking the Meeting to the deal fails after the Meeting was created? | The retry sees the stored Meeting ID and retries the deal link. |
 | Can Zell re-import its own companion Call from HubSpot? | No. Import recognizes the Zell call ID in `hs_call_external_id` and skips it. |
 | What should support check when recording review fails in HubSpot? | That meeting export is on, HubSpot was reconnected with the transcript scopes, and the Zell HubSpot app's authenticated recording callback points at the production backend. |
+
+## Meeting Recorder Calendar Connections
+
+Meeting Recorder uses Recall to connect a user's Google Calendar or Microsoft Outlook calendar and send a meeting bot. An admin enables it at `/settings/tenant/:tenantId/recall` (Settings label `Meeting Recorder`). Users then connect their own calendar at `/settings/user/meeting-recorder`. When the tenant has not enabled it, the user page shows `Meeting Recorder is unavailable`. Customer setup is covered in [Connect Your Meeting Recorder](/guides/meeting-recorder).
+
+The Microsoft Outlook option belongs to this calendar flow. The Microsoft Teams integration below is separate: it imports existing Teams recordings through Graph subscriptions.
+
+Source (frontend): `src/appRoutes.ts`, `src/components/settings/recall/RecallUserSetup.tsx`, `src/components/settings/recall/RecallCalendarConnection.tsx`, `src/components/integrations/shell/integrationBrands.ts`
+
+### Permissions and API Flow
+
+All paths below are relative to `/integrations/recall`. Handlers take tenant and user from the authenticated session. Calendar requests do not accept a target user or tenant in the body.
+
+| Action | Method and path | Authorization and request | Service behavior |
+| --- | --- | --- | --- |
+| Read organization status | `GET /` | Authenticated user | Returns `enabled: false` when off; otherwise `botName` and `minCallDurationSeconds`. |
+| Enable recording | `POST /enable` | Admin | Saves bot name `Zell Notetaker` and minimum duration `60` seconds. Existing calendar connections are kept. |
+| Edit organization settings | `PATCH /settings` | Admin | Optional `botName` (1–100 characters) and `minCallDurationSeconds` (integer, 0–600). |
+| Disable recording | `DELETE /` | Admin | Tries to disconnect every saved calendar at Recall, then clears the tenant's Recall integration. |
+| Start calendar connection | `POST /calendar/connect` | Authenticated user; body `platform: "google"` or `"microsoft"` | Returns `{ url }` for the provider's authorization page. |
+| Read own calendar status | `GET /calendar` | Authenticated user | `{ connected: false }` when nothing is saved; otherwise `platform`, `connectedAt`, and Recall's current `autoRecord`. |
+| Change own recording preference | `PUT /calendar/preferences` | Authenticated user; boolean `autoRecord` | Requires an enabled integration and a saved connection. |
+| Disconnect own calendar | `DELETE /calendar` | Authenticated user | Tries to disconnect at Recall, then removes the saved connection. |
+| Send a bot now | `POST /bot` | Authenticated user; `meetingUrl` | Creates a Recall bot with the tenant's bot name. No calendar connection needed. |
+
+Regular users can connect, read, update, and disconnect their own calendar once an admin has enabled Recall. A second connect while one is saved returns `Calendar already connected`, also when switching between Google and Microsoft. Disconnect first to change account or provider.
+
+Sources: `src/api/integration/recallRouter.ts`, `src/schemas/integrationSchemas.ts`, `src/services/integration/recall.ts`
+
+### Provider Redirects and Signed Callback
+
+`connectCalendar` gets a Recall calendar auth token for the user and returns the provider authorization URL:
+
+- **Microsoft** uses the `common` endpoint with `prompt=select_account`, `response_mode=query`, and scopes `offline_access openid email https://graph.microsoft.com/Calendars.Read`. The account picker lets the user choose the account that owns the calendar.
+- **Google** requests read access to calendar events and the user's email, with offline access and `prompt=consent`.
+
+The OAuth `state` holds the Recall calendar auth token, the provider redirect URI, and the success and error URLs. `google_oauth_redirect_url` or `ms_oauth_redirect_url` in the state always equals the authorization request's `redirect_uri`.
+
+| Public GET callback | Behavior |
+| --- | --- |
+| `/calendar/google-oauth-callback` | HTTP 302 to Recall's EU `calendar/google_oauth_callback/`, keeping the full raw query. |
+| `/calendar/microsoft-oauth-callback` | HTTP 302 to Recall's EU `calendar/ms_oauth_callback/`, keeping the full raw query. |
+| `/calendar/callback` | Verifies the signed `connection` token, saves the connection, and redirects to `/settings/user/meeting-recorder?recall_calendar_connected=true`. |
+
+The proxy callbacks forward the raw query, including encoded state and provider errors. Zell never exchanges the provider code itself. These callbacks need no Zell session.
+
+The success URL carries a JWT signed with `AUTH_SECRET` (HS256). It binds `tenantId`, `userId`, `platform`, and type `recall-calendar-callback`, expires after 10 minutes, and uses `BACKEND_URL` as issuer and `recall-calendar` as audience. Plain user or tenant query parameters cannot replace it.
+
+Sources: `src/services/integration/recall.ts`, `src/api/integration/recallOAuthCallback/index.ts`, `src/api/integration/recallCalendarCallback/index.ts`, `src/ports/recallPort.ts`
+
+### Meeting Recorder Configuration
+
+| Setting | Behavior |
+| --- | --- |
+| `RECALL_MICROSOFT_CLIENT_ID` | Has a built-in default: the public Zell Calendar application ID. Any value set in the environment, including an empty string, overrides it. Remove an old empty value. |
+| `RECALL_MICROSOFT_REDIRECT_URI` | Optional. Empty or unset uses `${BACKEND_URL}/integrations/recall/calendar/microsoft-oauth-callback`. A non-empty URL replaces both Microsoft's `redirect_uri` and `state.ms_oauth_redirect_url`. Does not affect Google. |
+| `RECALL_GOOGLE_CLIENT_ID` | Google application ID. Google always redirects to `${BACKEND_URL}/integrations/recall/calendar/google-oauth-callback`. |
+| `RECALL_API_KEY` | Authenticates backend requests to the Recall EU workspace. The Microsoft and Google app credentials live in that Recall workspace, not in Zell. |
+| `BACKEND_URL`, `FRONTEND_URL` | Must be publicly reachable for the OAuth callbacks and the return to Meeting Recorder settings. |
+
+Register the exact Microsoft redirect URI as a **Web** redirect in the Azure app for every environment.
+
+If a local development tunnel rejects the large Microsoft callback before it reaches the backend, set `RECALL_MICROSOFT_REDIRECT_URI` to Recall's EU `ms_oauth_callback` URL and register that URI in Azure. Microsoft then redirects straight to Recall, and Recall returns to Zell through the signed success callback. Restart the backend and start a new connection. Leave the override empty in production.
+
+The frontend serves `/.well-known/microsoft-identity-association.json` for Microsoft publisher-domain verification. `src/proxy.ts` lets that exact path through without login. When checking domain verification, open the file on the deployed domain without a Zell session and confirm it returns JSON, not a login redirect. The file alone does not give the verified-publisher badge, and some customer tenants still need admin consent.
+
+Sources: `src/common/utils/envConfig.ts`, `src/services/integration/recall.ts`, `docs/recall-outlook-calendar.md`; frontend `public/.well-known/microsoft-identity-association.json`, `src/proxy.ts`
+
+### Recording Defaults
+
+Confirming a connection sets `autoRecord` to true and sends the tenant's bot name to Recall, then saves `calendarConnections[userId] = { platform, connectedAt }` in tenant integrations. Zell asks Recall to record external meetings and never internal ones. Setting `autoRecord: false` turns off external recording. The status endpoint reads `autoRecord` live from Recall, so `connectedAt` alone does not prove that the calendar syncs or that recording works.
+
+Microsoft work and school accounts need an Exchange Online mailbox with an active license. An unlicensed account can sign in to Microsoft and still fail to connect its calendar.
+
+Sources: `src/services/integration/recall.ts`, `src/ports/adapters/recallAdapter.ts`, `docs/recall-outlook-calendar.md`
+
+### Meeting Recorder Q&A for Support
+
+| Question or symptom | Support guidance |
+| --- | --- |
+| `Recall integration not enabled` | An admin must enable Meeting Recorder for the tenant before users connect or change preferences. |
+| `Calendar already connected` | This user already has a connection in this tenant. Disconnect it before choosing another account or provider. |
+| `No calendar connected` | Preference changes and disconnect need a saved connection. Connect from Meeting Recorder first. |
+| Microsoft opens the wrong account | Start a new connection and pick the calendar's account in Microsoft's account picker. Disconnect any existing Zell connection first. |
+| Return URL has `recall_error=oauth_failed` | Provider or Recall OAuth failed, or the success callback got an `error` parameter. The page shows `Calendar connection failed: oauth_failed`. Check the provider error and the app configuration. |
+| Return URL has `recall_error=connection_save_failed` | Token check, Recall preference setup, or saving the connection failed. Check the `Failed to confirm calendar connection` log. An invalid or expired token needs a new connection attempt. |
+| `Failed to start calendar connection` | The connect request failed before the redirect. The buttons are enabled again so the user can retry. |
+| `Failed to check calendar connection status`, then connect buttons | The status request failed. The buttons alone do not prove the saved connection is gone. |
+| `Failed to check Meeting Recorder status`, then the unavailable panel | Organization status could not load. Check the failed request before concluding an admin turned the feature off. |
+| Disconnect worked in Zell but Recall reported an error | Recall errors on disconnect are logged as `Failed to disconnect Recall calendar user`, and the local connection is still removed. The remote calendar may still exist at Recall. |
+| Connected, but no recorded meeting appears | Check the live Recall calendar and bot state, the `autoRecord` preference, the tenant minimum duration, and import logs. |
+
+Sources: `src/services/integration/recall.ts`, `src/api/integration/recallCalendarCallback/index.ts`; frontend `src/components/settings/recall/useRecallUserSetup.ts`, `src/hooks/api-hooks/tenants/queries/useGetRecallStatus.ts`, `src/hooks/api-hooks/tenants/queries/useGetRecallCalendarStatus.ts`, `src/hooks/api-hooks/tenants/mutations/useConnectRecallCalendar.ts`
 
 ## Zell MCP Usage Analytics
 

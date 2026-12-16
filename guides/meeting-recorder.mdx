@@ -1,0 +1,81 @@
+---
+title: "Connect Your Meeting Recorder"
+description: "Connect Google Calendar or Microsoft Outlook so Zell records your external meetings"
+icon: "calendar"
+---
+
+## Overview
+
+The Meeting Recorder sends a Zell bot to your meetings to record them for analysis. Connect your calendar and the bot joins your external meetings automatically. You can also send the bot to a single meeting by pasting its link.
+
+An admin turns on the Meeting Recorder once for your organization. Then each person connects and manages their own calendar.
+
+## For Admins: Turn On the Meeting Recorder
+
+<Steps>
+  <Step title="Open Meeting Recorder settings">
+    At the bottom of the left sidebar, click **Settings**, then open **Integrations** → **Meeting Recorder**.
+  </Step>
+
+  <Step title="Enable it">
+    Click **Enable Meeting Recorder**. The bot is named **Zell Notetaker** and recordings shorter than 60 seconds are left out.
+  </Step>
+
+  <Step title="Adjust the settings (optional)">
+    Change the bot name, or set **Minimum Call Duration** between 0 and 600 seconds. Save your changes.
+  </Step>
+</Steps>
+
+## Connect Your Calendar
+
+<Steps>
+  <Step title="Open Meeting Recorder">
+    Go to **Settings** → **Meeting recorder** in your personal settings.
+
+    If you see **Meeting Recorder is unavailable**, ask your Zell admin to turn it on.
+  </Step>
+
+  <Step title="Choose your calendar">
+    Under **Calendar Connection**, click **Connect Google Calendar** or **Connect Microsoft Outlook**.
+  </Step>
+
+  <Step title="Choose the account and approve access">
+    Sign in with the account that owns the calendar you use for meetings, and approve calendar access. Microsoft shows an account picker so you can choose the right account.
+
+    If Microsoft asks for administrator approval, ask your Microsoft administrator to approve Zell, then try again.
+  </Step>
+
+  <Step title="Confirm the connection">
+    Back in Zell, check for **Connected via Google Calendar** or **Connected via Microsoft Outlook**.
+
+    Connecting turns on **Automatically record external calendar meetings**.
+  </Step>
+</Steps>
+
+## Automatic Recording
+
+When automatic recording is on, the bot joins calendar meetings that have external attendees and a supported meeting link. Internal-only meetings are skipped.
+
+You can turn **Automatically record external calendar meetings** off and on again from the same page. Your calendar stays connected. The setting only affects your own calendar.
+
+## Record a Meeting Now
+
+To send the bot right away, paste a meeting link under **Record a Meeting Now** and click **Record**. This works even if you have not connected a calendar.
+
+## Disconnect or Switch Accounts
+
+Open **Settings** → **Meeting recorder** and click **Disconnect Calendar**.
+
+You can connect one calendar at a time. To switch accounts, or to move between Google Calendar and Microsoft Outlook, disconnect first. Then connect the account you want.
+
+## Troubleshooting
+
+| Problem | What to check |
+| --- | --- |
+| **Meeting Recorder is unavailable** | Ask your Zell admin to turn on the Meeting Recorder. |
+| Microsoft asks for administrator approval | Ask your Microsoft administrator to approve the access, then start a new connection. |
+| Microsoft sign-in works, but the calendar does not connect | Work and school accounts need an active Microsoft 365 license with an Exchange Online mailbox. On-premises Exchange calendars are not supported. Ask your IT team to check the account. |
+| Google calendar access was declined | Connect again and allow access to your calendar events. |
+| An expected meeting was not recorded | Check that automatic recording is on and that the meeting has external attendees and a meeting link. The meeting must be on the connected account's primary calendar. Shared and secondary calendars are not supported. Meetings shorter than your organization's minimum duration are left out. |
+
+If the connection still fails, contact Zell support with the error message and the calendar you chose.
