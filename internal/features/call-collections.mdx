@@ -34,11 +34,32 @@ Source reference: `src/components/analysis/useCallAnalysisNavigation.ts`.
   </Card>
 </CardGroup>
 
+## Visibility and Permissions
+
+A collection is **Private** (only its author sees it) or shared with the **Team** (`TENANT` in the API, so everyone in the tenant sees it). Sharing a collection also lets teammates add to it.
+
+| Action | Author | Admin | Other tenant member |
+| --- | --- | --- | --- |
+| See it in lists and pickers | Yes | Shared collections only | Shared collections only |
+| Add calls or snippets | Yes | Yes | Shared collections only |
+| Remove calls or snippets, edit snippets | Yes | Yes | No |
+| Rename, change visibility, delete | Yes | Yes | No |
+
+"Admin" means the `ADMIN` or `INTERNAL_TOOL_ADMIN` role. `GET /call-collections` returns the user's own collections plus every non-private one, for admins too, so an admin does not see a colleague's private collection in the app.
+
+Non-admins can only add their own calls, or snippets from their own calls. A rep cannot put a teammate's call into a shared collection.
+
+The Add to Collection dialog lists the user's own collections and every shared collection. On a collection the user cannot manage, an already-added call shows as added but cannot be removed from the dialog. If a rep sees "No collections yet", they have not created one and nobody in the tenant has shared one.
+
+Source references:
+- Backend: `authorOnly` and `canAddToCollection` in `src/api/callCollection/callCollectionMiddleware.ts`; `listCollections` and `assertCanCollectFromCall` in `src/services/callCollection/index.ts`.
+- Frontend: `useCollectableCollections` in `src/hooks/api-hooks/callCollections/queries/useCallCollections.ts`, used by `CollectionPickerDialog` and `SnippetBookmark`.
+
 ## Saved Heart On Coachable Snippets
 
 Each snippet card in Reports → Coachable Snippets has a heart button that opens the Add to Collection dialog for the snippet's call.
 
-- The heart is filled when the call is already in at least one call collection the user can see. Those are their own collections, plus shared ones that are not private. Admins see all collections.
+- The heart is filled when the call is already in at least one call collection the user can see. Those are their own collections, plus shared ones that are not private.
 - Snippet collections are ignored. Only call collections count.
 - When filled, the tooltip reads "Already in a collection" instead of "Add to collection".
 - Adding or removing the call in the dialog refreshes the collections list, so the heart updates straight away.
@@ -47,4 +68,4 @@ Source references: `src/components/teamManagement/coachingInsights/CoachingSnipp
 
 ## Current Documentation Status
 
-This page is a feature placeholder. It should be expanded with create/edit/delete behavior, permission rules, sharing behavior, and collection detail page workflows.
+This page still needs create, edit, and delete flows and the collection detail page workflows.
