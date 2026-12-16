@@ -50,7 +50,7 @@ Coaching Insights answers four main questions:
 | Score trend | Daily average score, Zell Score, and call count. | Scored valid calls grouped by started date. |
 | Team performance | Reps ordered by average Zell Score. | Per-user call evaluation aggregates. |
 | Member detail | Selected rep's signal breakdown and engagement. | Per-signal scores, snippet counts, and read counts. |
-| Snippets modal | Up to 50 coachable snippets for a selected rep and signal. | Snippet evaluations plus hydrated transcript, replies, votes, reviewer, and audio. |
+| Snippets modal | Coachable snippets for a selected rep and signal, loaded 5 at a time as the user scrolls. | Snippet evaluations plus hydrated transcript, replies, votes, reviewer, and audio. |
 | Personal workspace summary | Current user's total moments, reviewed moments, focus areas, and review progress. | Current-user member detail aggregated in the frontend. |
 | Personal skill gaps layout | The current user's focus areas and selected signal snippets in one inline workspace. | Current-user signal breakdown plus user-scoped snippet endpoint. |
 
@@ -76,17 +76,34 @@ Coaching Insights combines global report filters with tab-local filters.
 | Filter | Where it comes from | Backend behavior |
 | --- | --- | --- |
 | Date range | Unified Reports global filters | Applies to `Call.startedAt`. Previous-period comparisons are only returned when both `dateFrom` and `dateTo` are present. |
-| Source | Unified Reports report type | `REAL_CALL` when `type=real-calls`. Otherwise the UI uses the normalized localStorage value from `reports-report-type`; empty, missing, null, or invalid values default to `SIMULATION`. The selector is managed by `useReportTypeRouting` in `src/components/teamManagement/reports/useReportsWorkspaceModels.ts` and persists constants from `src/components/teamManagement/reports/filterPersistence.ts`. Tenants without the Real Calls feature, except local development, fall back to simulations even when real calls is requested or stored. |
+| Source | Unified Reports report type | `REAL_CALL` when `type=real-calls`. Otherwise the UI uses the normalized localStorage value from `reports-report-type`; empty, missing, null, or invalid values default to `SIMULATION`. The selector is managed by `useReportTypeRouting` in `src/components/teamManagement/reports/useReportTypeRouting.ts` and persists constants from `src/components/teamManagement/reports/filterPersistence.ts`. Tenants without the Real Calls feature, except local development, fall back to simulations even when real calls is requested or stored. |
 | Groups | Unified Reports global filters | Intersects the selected group members with any selected users. |
 | Users | Coaching Insights tab | Restricts overview results to selected users. |
-| Scorecards | Coaching Insights tab | Matches either the call agent's scorecard or `call.metadata.scorecardId`. |
-| Call Type | Coaching Insights API filter | Accepts comma-separated call type labels in `callTypes`. Real calls match `Call.metadata.callType`; simulations match the label of the `CallType` linked through `Agent.callTypeId`. |
-| Call Outcome | Coaching Insights API filter | Accepts comma-separated outcome labels in `callOutcomes` and matches `Call.metadata.callOutcome`. |
+| Scorecards | API only | Matches either the call agent's scorecard or `call.metadata.scorecardId`. The Reports UI has no scorecard filter in Coaching Insights, so it never sends `scorecardIds`. |
+| Call Type | Coaching Insights tab | Accepts comma-separated call type labels in `callTypes`. Real calls match `Call.metadata.callType`; simulations match the label of the `CallType` linked through `Agent.callTypeId`. |
+| Call Outcome | Coaching Insights tab, Real calls only | Accepts comma-separated outcome labels in `callOutcomes` and matches `Call.metadata.callOutcome`. |
 | Workspace | Request context | If a workspace context exists, overview is scoped to that workspace's users. |
 
 <Note>
 When group and user filters are both active, the backend intersects them. If the intersection is empty, the overview returns empty stats and empty lists.
 </Note>
+
+### Manager Filter Bar And Persistence
+
+`CoachingInsightsFiltersBar` renders the filters in this order: user, Call Type, Call Outcome (only when `source=REAL_CALL`), date, then group. It uses `ReportsExpandableFilters`, which shows up to four filters and puts the rest behind **View more**. The **View more** count only includes the group filter.
+
+Each report type keeps its own filter object in localStorage through `FilterGroup` (`src/components/teamManagement/reports/filterPersistence.ts`):
+
+| Report type | localStorage key | Coaching Insights fields |
+| --- | --- | --- |
+| Simulations | `reports-filters` | `selectedUserIds`, `selectedCoachingCallTypes`, `headerGroupId`, `activeTab` |
+| Real calls | `real-calls-reports-filters` | The same fields plus `selectedCoachingCallOutcomes` |
+
+Arrays default to `[]`, the group defaults to `all`, and `activeTab` defaults to `coaching-insights`. The List view uses separate fields (`selectedCallTypes`, `selectedCallOutcomes`), so switching views does not carry list filters into Coaching Insights. The date range is stored separately with `useDateRangeWithStorage`.
+
+Call Type options come from `useCallTypeOptions` and Call Outcome options from `useCallOutcomeOptions`; both list the global defaults plus the tenant's custom labels. An empty selection is not sent. Changing users, call types, or outcomes clears the selected member; when the new overview loads, the first member in the list is selected again.
+
+A selected `headerGroupId` takes precedence over the older `selectedGroupIds` field. Groups and users only go to the overview request. Member detail and snippets are scoped by the selected member's `userId` plus date, source, call type, and call outcome.
 
 ### Call Type And Outcome Filter Contract
 
@@ -133,7 +150,7 @@ The admin Coaching Insights router requires team-lead or admin access.
 | Team lead | Server-side scope is restricted to the team lead subtree. |
 | Team lead overview | Requested users are intersected with the subtree. If no users are requested, the subtree is used. |
 | Team lead member detail | Returns an empty member detail when the requested user is outside the subtree. |
-| Team lead snippets | Returns `{ snippets: [] }` when the requested user is outside the subtree. |
+| Team lead snippets | Returns `{ snippets: [], nextCursor: null }` when the requested user is outside the subtree. |
 
 All overview-level team aggregates only include regular users with `role = USER` and `isTestUser = false`.
 
@@ -147,7 +164,7 @@ The non-admin Coaching Insights router exposes read-only endpoints for the authe
 | --- | --- | --- | --- |
 | `GET /coaching-insights/overview` | `requireAuth` | `scorecardIds`, `callTypes`, `callOutcomes`, `dateFrom`, `dateTo`, `source` | Forces `userIds` to the current user. If the request has workspace context, overview data is also scoped to that workspace. |
 | `GET /coaching-insights/me` | `requireAuth` | `scorecardIds`, `callTypes`, `callOutcomes`, `dateFrom`, `dateTo`, `source` | Loads member detail for the current user only. No `userId` path or query parameter is accepted. |
-| `GET /coaching-insights/me/snippets?signalId={signalId}` | `requireAuth` | `signalId`, `scorecardIds`, `callTypes`, `callOutcomes`, `dateFrom`, `dateTo`, `source` | Loads snippets for the current user and uses the current user as the snippet viewer. |
+| `GET /coaching-insights/me/snippets?signalId={signalId}` | `requireAuth` | `signalId`, `scorecardIds`, `callTypes`, `callOutcomes`, `dateFrom`, `dateTo`, `source`, `cursor`, `limit` | Loads snippets for the current user and uses the current user as the snippet viewer. |
 
 Validation is handled by `UserCoachingInsightsSchema` and `UserCoachingInsightsSnippetsSchema`. `signalId` is required and must be a UUID for `/coaching-insights/me/snippets`; invalid values return a bad request before the service layer runs. The call type and outcome parameters are validated as strings, then split into labels by `parseCoachingInsightsFilters`.
 
@@ -295,8 +312,9 @@ The snippets modal opens from a member signal card or a personal workspace focus
 | Score rule | `SnippetEvaluation.score` is below the rep's average snippet score over the last 30 days (`userAverageSnippetScore`). |
 | Coachability rule | `SnippetEvaluation.coachability > 5`. |
 | Vote exclusion | Snippets with any `DISLIKE` vote are excluded. |
-| Sort order | Highest coachability first, then lowest score. |
-| Limit | `50` snippets. |
+| Sort order | Highest coachability first, then lowest score, then feedback ID. |
+| Page size | The frontend requests `limit=5`. The schema accepts `1` to `100`; the backend default is `5`. |
+| Pagination | Keyset cursor. The frontend sends the previous page's `nextCursor` as JSON in `cursor` and loads the next page when a sentinel below the list comes within 400 pixels of the viewport. |
 | Hydration | Adds transcript context, replies, viewer vote, reviewer, recording URL, and call metadata. |
 
 The score threshold is the same personal moving average the Daily Review uses to label snippets `negative` (see [Daily Review Card Filtering](/internal/features/daily-review-card-filtering)), so a rep who receives a snippet as coaching in the Daily Review also sees it here, provided its coachability is above 5. The average always covers the last 30 days from now, even when the Coaching Insights date filter selects an older range. A rep with no scored snippets in that window has no average, so no snippets match.
@@ -305,11 +323,12 @@ Snippets endpoints return an object wrapper, not a bare array:
 
 ```json
 {
-  "snippets": []
+  "snippets": [],
+  "nextCursor": null
 }
 ```
 
-This applies to both `GET /admin/coaching-insights/member/{userId}/snippets` and `GET /coaching-insights/me/snippets`. For admin requests by a team lead, an out-of-subtree member request also returns `{ snippets: [] }` instead of leaking whether the user has coachable moments. For personal workspace requests, the frontend enables the user endpoint only when a `signalId` is present.
+This applies to both `GET /admin/coaching-insights/member/{userId}/snippets` and `GET /coaching-insights/me/snippets`. A page that is full (as many rows as `limit`) always returns a `nextCursor`, so the last request can come back empty; a shorter page returns `null`. For admin requests by a team lead, an out-of-subtree member request returns `{ snippets: [], nextCursor: null }` instead of leaking whether the user has coachable moments. For personal workspace requests, the frontend enables the user endpoint only when a `signalId` is present.
 
 The frontend sorts loaded snippets so snippets with replies appear first. Audio playback is coordinated so only one snippet plays at a time.
 
@@ -376,9 +395,9 @@ Deltas are rounded to one decimal and hidden when the change is `0` or no previo
 | Personal workspace has no detail response | The frontend renders nothing after loading. |
 | Personal workspace has no signals | `SkillGapsLayout` shows "No coachable moments". |
 | Team lead requests member detail outside subtree | Empty member detail. |
-| Team lead requests snippets outside subtree | `{ snippets: [] }`. |
+| Team lead requests snippets outside subtree | `{ snippets: [], nextCursor: null }`. |
 | Signal has no eligible snippets | Member signal card shows no coachable moments. |
-| Snippets endpoint finds none | Response is `{ snippets: [] }`; the snippets modal shows "No coachable snippets found". |
+| Snippets endpoint finds none | Response is `{ snippets: [], nextCursor: null }`; the snippets modal shows "No coachable snippets found". |
 
 ---
 
@@ -393,9 +412,9 @@ Deltas are rounded to one decimal and hidden when the change is `0` or no previo
 | Current-user overview endpoint | `GET /coaching-insights/overview` |
 | Current-user detail endpoint | `GET /coaching-insights/me` |
 | Current-user snippets endpoint | `GET /coaching-insights/me/snippets?signalId={signalId}` |
-| Overview query key | `coaching-insights-overview` plus filter values |
-| Member query key | `coaching-insights-member` plus user and filter values |
-| Snippet query key | `coaching-insights-snippets` plus user, signal, and filter values |
+| Overview query key | `coaching-insights-overview`, group CSV, user CSV, then date, scorecard, call type, call outcome, and source values |
+| Member query key | `coaching-insights-member`, user ID, then the same filter values |
+| Snippet query key | `['coaching-insights-snippets', userId, 'infinite', signalId, ...filterValues]` (React Query infinite query) |
 | Personal detail query key | `user-coaching-insights-detail` plus date, scorecard, and source filter values |
 | Personal snippets query key | `user-coaching-insights-snippets` plus signal, date, scorecard, and source filter values |
 | Focus query key | `coaching-insights-focus`, user ID |
@@ -424,6 +443,9 @@ Deltas are rounded to one decimal and hidden when the change is `0` or no previo
 | Call Type and Call Outcome SQL filtering | `zell-backend-ts/prisma/queries/coachingInsightsQueries.ts` |
 | Call Type and Call Outcome service propagation | `zell-backend-ts/src/services/coachingInsights/index.ts` |
 | Call filter service tests | `zell-backend-ts/src/tests/services/coachingInsights.test.ts` |
+| Manager filter bar | `zell-frontend/src/components/teamManagement/coachingInsights/CoachingInsightsFiltersBar.tsx` |
+| Report filter persistence | `zell-frontend/src/components/teamManagement/reports/filterPersistence.ts` |
+| Request params and query keys | `zell-frontend/src/hooks/api-hooks/coaching-insights/queries/coachingInsightsFilters.ts` |
 | Score and coachability formulas | `zell-backend-ts/src/services/callScoring/index.ts` |
 | Coaching Insights tab | `zell-frontend/src/components/teamManagement/coachingInsights/CoachingInsightsTab.tsx` |
 | Stats cards | `zell-frontend/src/components/teamManagement/coachingInsights/CoachingInsightsStats.tsx` |
