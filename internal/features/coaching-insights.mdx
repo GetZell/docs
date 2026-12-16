@@ -12,10 +12,10 @@ Coaching Insights supports both the manager-facing dashboard for finding coachin
 - `type=real-calls` or `type=simulations` in the URL wins over the stored choice. Without a valid `type`, the page uses the last picked tab from localStorage key `reports-report-type`, then defaults to Real calls when the tenant has the `REAL_CALLS` feature (always in local development), otherwise Simulations.
 - Coaching Insights is the default view. `?view=coaching-insights` or `?view=reports` opens the Coaching Insights or List view once and is then removed from the URL (`useReportViewParam.ts`). The [Manager Home](/internal/features/manager-home) quick links use this.
 
-Coaching Insights answers four main questions:
+Coaching Insights helps answer these questions:
 
 - Which reps have the greatest coaching need?
-- Which signals are weakest across the selected team?
+- Which signals is each rep weakest on?
 - Which concrete snippets should a manager review with a rep?
 - What coaching opportunities can the current user review for themselves?
 - Which personal focus areas and call moments should the current user review next?
@@ -47,12 +47,19 @@ Coaching Insights answers four main questions:
 | Section | What it shows | Source data |
 | --- | --- | --- |
 | Stats cards | Average performance, average coaching need, and average engagement. | Overview endpoint aggregates scored valid calls and coachable snippets. |
-| Weak signals | Lowest-performing signals for the selected scope. | Evaluation categories grouped by signal. |
 | Score trend | Daily average score, Zell Score, and call count. | Scored valid calls grouped by started date. |
-| Team performance | Reps ordered by average Zell Score. | Per-user call evaluation aggregates. |
-| Member detail | Selected rep's signal breakdown and engagement. | Per-signal scores, snippet counts, and read counts. |
+| Who needs the most help | Reps ordered by descending coaching need, with avatar, name, and coaching need score. | Per-user `avgZellScore` from the overview response. |
+| Member signal card | The selected rep's signals in **Focus areas** and **Other signals** tabs, lowest performance first, with feedback read counts, **View snippets**, and coaching-focus actions. | Per-signal scores and feedback counts from member detail, plus the rep's coaching focus. |
 | Snippets modal | Coachable snippets for a selected rep and signal, loaded 5 at a time as the user scrolls. | Snippet evaluations plus hydrated transcript, replies, votes, reviewer, and audio. |
 | Personal skill gaps layout | The current user's skill categories (Focus areas and Other signals tabs) and the selected signal's feedback in one inline workspace. | Current-user signal breakdown plus user-scoped snippet endpoint. |
+
+The member list and the signal card sit under a **Team breakdown** heading as two equal-width cards on large screens and stack on smaller screens. The selected member's row is highlighted in blue. The overview response also returns `weakSignals`, but the tab does not render a team-wide weak-signals section.
+
+### Member Selection
+
+`useCoachingInsightsTabModel` sorts a copy of the overview members by descending `avgZellScore`; the query data is not changed. When the member list changes, it keeps the selected user if that user is still in the list, otherwise it selects the first member, or clears the selection when the list is empty. Changing the user, call type, or call outcome filter clears the selection first.
+
+`MemberDetailPanel` is keyed by the selected user's ID, so tab, sort, and snippet state reset when another member is selected. Without a selected member, the right card shows "Select a team member".
 
 ---
 
@@ -278,7 +285,7 @@ That means `10.0` is fully read, `5.0` is half read, and `0.0` means no eligible
 
 ## Weak Signals
 
-Weak signals show the lowest-scoring signals across the selected scope.
+The overview response includes the lowest-scoring signals across the selected scope as `weakSignals`.
 
 | Rule | Behavior |
 | --- | --- |
@@ -289,13 +296,13 @@ Weak signals show the lowest-scoring signals across the selected scope.
 | Evaluated count | Count of distinct users evaluated for that signal. |
 | Previous score | Returned only when both `dateFrom` and `dateTo` are present. |
 
-The UI displays weak signals as bars on a 0-10 scale. Green starts at `7`, amber at `4`, and red below `4`.
+The current tab does not render weak signals. Signal performance bars in the member signal card use the same 0-10 bands: green from `7`, amber from `4`, and red below `4`.
 
 ---
 
 ## Member Detail
 
-Selecting a member loads that user's detailed signal breakdown.
+Selecting a member loads that user's detailed signal breakdown into the member signal card. `useMemberDetailPanelModel` sorts a copy of `signals` by ascending `avgScore` and splits them into focus signals and other signals using the rep's coaching focus. The **Focus areas** tab opens first when the rep has at least one focus signal; otherwise **Other signals** opens. The sort control switches between **Performance / 10** (ascending by default) and **Feedback received** (`snippetCount`), and can reverse the order. Snippet and focus actions use signal IDs, so sorting does not change which signal an action targets.
 
 | Field | Behavior |
 | --- | --- |
@@ -402,6 +409,10 @@ Deltas are rounded to one decimal and hidden when the change is `0` or no previo
 | --- | --- |
 | No users after filter intersection | Empty overview. |
 | No scored valid calls | Stats are `0`, member and trend lists can be empty. |
+| Overview loading | Skeletons replace the stats, chart, and both team breakdown cards. |
+| Overview has no members | The member card shows "No members found" and the signal card asks to select a team member. |
+| Selected member detail loading | The signal card keeps its tabs and header and shows row skeletons. |
+| Selected member has no signals | **Other signals** shows "No evaluation data available"; **Focus areas** shows "No focus areas set yet" when no focus signal has data. |
 | Personal workspace has no detail response | The frontend renders nothing after loading. |
 | Personal workspace has no signals | `SkillGapsLayout` shows "No coachable moments available". |
 | Selected signal has no open feedback | The personal workspace shows "Nothing left to reply to". |
@@ -458,8 +469,13 @@ Deltas are rounded to one decimal and hidden when the change is `0` or no previo
 | Request params and query keys | `zell-frontend/src/hooks/api-hooks/coaching-insights/queries/coachingInsightsFilters.ts` |
 | Score and coachability formulas | `zell-backend-ts/src/services/callScoring/index.ts` |
 | Coaching Insights tab | `zell-frontend/src/components/teamManagement/coachingInsights/CoachingInsightsTab.tsx` |
+| Member sorting, selection, and filter wiring | `zell-frontend/src/components/teamManagement/coachingInsights/useCoachingInsightsTabModel.ts` |
 | Stats cards | `zell-frontend/src/components/teamManagement/coachingInsights/CoachingInsightsStats.tsx` |
+| Member list | `zell-frontend/src/components/teamManagement/coachingInsights/TeamPerformancePanel.tsx` |
 | Member detail panel | `zell-frontend/src/components/teamManagement/coachingInsights/MemberDetailPanel.tsx` |
+| Signal sorting, focus tabs, snippet selection, and focus actions | `zell-frontend/src/components/teamManagement/coachingInsights/useMemberDetailPanelModel.ts` |
+| Signal rows | `zell-frontend/src/components/teamManagement/coachingInsights/CategoryCard.tsx`, `CoachingCategorySummary.tsx` |
+| Sort control | `zell-frontend/src/components/teamManagement/coachingInsights/CoachingSortControl.tsx` |
 | Score delta badge | `zell-frontend/src/components/teamManagement/coachingInsights/ScoreDelta.tsx` |
 | Member coaching need deltas | `zell-frontend/src/components/teamManagement/coachingInsights/useCoachingNeedDeltas.ts` |
 | Previous period helper | `zell-frontend/src/components/teamManagement/coachingInsights/previousPeriod.ts` |
