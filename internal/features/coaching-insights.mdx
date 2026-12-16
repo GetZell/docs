@@ -48,12 +48,28 @@ Coaching Insights helps answer these questions:
 | --- | --- | --- |
 | Stats cards | Average performance, average coaching need, and average engagement. | Overview endpoint aggregates scored valid calls and coachable snippets. |
 | Score trend | Daily average score, Zell Score, and call count. | Scored valid calls grouped by started date. |
-| Who needs the most help | Reps ordered by descending coaching need, with avatar, name, and coaching need score. | Per-user `avgZellScore` from the overview response. |
+| Who needs the most help | Reps ordered by descending coaching need, with avatar, name, activity metrics, a critical-engagement warning, a coaching-need delta, and the coaching need score. | Per-user `avgZellScore`, `callCount`, `dials`, `currentStreak`, `engagement`, and `feedbackRead` from the overview response. |
 | Member signal card | The selected rep's signals in **Focus areas** and **Other signals** tabs, lowest performance first, with feedback read counts, **View snippets**, and coaching-focus actions. | Per-signal scores and feedback counts from member detail, plus the rep's coaching focus. |
 | Snippets modal | Coachable snippets for a selected rep and signal, loaded 5 at a time as the user scrolls. | Snippet evaluations plus hydrated transcript, replies, votes, reviewer, and audio. |
 | Personal skill gaps layout | The current user's skill categories (Focus areas and Other signals tabs) and the selected signal's feedback in one inline workspace. | Current-user signal breakdown plus user-scoped snippet endpoint. |
 
 The member list and the signal card sit under a **Team breakdown** heading as two equal-width cards on large screens and stack on smaller screens. The selected member's row is highlighted in blue. The overview response also returns `weakSignals`, but the tab does not render a team-wide weak-signals section.
+
+### Member Row Metrics
+
+`TeamPerformanceRow` renders each overview member. `MemberCoachingMetrics` shows five icon metrics with tooltips:
+
+| Metric | Field | How it is counted |
+| --- | --- | --- |
+| Calls | `callCount` | Valid calls with a non-null total score that match all filters. |
+| Dials | `dials` | `Dial` rows for the user in the tenant with `startedAt` in the date range. Other filters do not apply. |
+| Current streak | `currentStreak` | `UserProgress.currentStreak`, not affected by filters. |
+| Engagement | `engagement` | Engagement over the 28 days ending on `dateTo` (or now), formatted to one decimal. Icon green at `>= 7`, amber at `>= 4`, red below `4`. See [Engagement Score](/internal/features/engagement-score). |
+| Feedback read | `feedbackRead` | `CallComment` rows on the user's valid calls in the tenant with `readAt` in the date range, on any signal and whatever the call date. |
+
+A red alert icon with the tooltip "Critical engagement score" appears next to the name when `engagement < 3`. The coaching need score uses its own bands: green at `<= 3`, amber at `<= 6`, red above `6`.
+
+The header sort menu (`CoachingSortControl`) sorts by coaching need (default, descending), calls, or engagement, and can reverse the order.
 
 ### Member Selection
 
@@ -309,7 +325,8 @@ Selecting a member loads that user's detailed signal breakdown into the member s
 | Call count | Count of valid calls with a non-null total score for that user. |
 | Signal average | Average `EvaluationCategory.score`, rounded to one decimal. |
 | Snippet count | Count of eligible coachable snippets for that signal. Uses the same score rule as the snippets modal. |
-| Read count | Count of eligible coachable snippets with `readAt` set. |
+| Feedback count | `feedbackCount`: all feedback comments for that signal, coachable or not. |
+| Feedback read count | `feedbackReadCount`: those comments with `readAt` set. The signal row shows "`{read}/{total}` feedback read", or "No coachable moments available" when there is no feedback. |
 | Signal order | Lowest average score first. |
 | Previous signal score | Same signal over the previous period when a full date range exists. |
 
@@ -472,6 +489,8 @@ Deltas are rounded to one decimal and hidden when the change is `0` or no previo
 | Member sorting, selection, and filter wiring | `zell-frontend/src/components/teamManagement/coachingInsights/useCoachingInsightsTabModel.ts` |
 | Stats cards | `zell-frontend/src/components/teamManagement/coachingInsights/CoachingInsightsStats.tsx` |
 | Member list | `zell-frontend/src/components/teamManagement/coachingInsights/TeamPerformancePanel.tsx` |
+| Member row, metrics, and warning | `zell-frontend/src/components/teamManagement/coachingInsights/TeamPerformanceRow.tsx`, `MemberCoachingMetrics.tsx`, `CoachingNeedScore.tsx` |
+| Member metrics SQL | `zell-backend-ts/prisma/queries/coachingInsightsQueries.ts` (`queryTeamZellScores`) |
 | Member detail panel | `zell-frontend/src/components/teamManagement/coachingInsights/MemberDetailPanel.tsx` |
 | Signal sorting, focus tabs, snippet selection, and focus actions | `zell-frontend/src/components/teamManagement/coachingInsights/useMemberDetailPanelModel.ts` |
 | Signal rows | `zell-frontend/src/components/teamManagement/coachingInsights/CategoryCard.tsx`, `CoachingCategorySummary.tsx` |

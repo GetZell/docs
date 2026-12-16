@@ -18,13 +18,23 @@ The score trend chart below shows how average performance and coaching need move
 
 ## Find Who Needs the Most Help
 
-Under **Team breakdown**, the **Who needs the most help** card lists your team members. Each row shows the person's avatar, name, and coaching need score.
+Under **Team breakdown**, the **Who needs the most help** card lists your team members. Each row shows the person's avatar, name, a line of activity metrics, and their coaching need score. Hover a metric to see what it counts.
+
+| Metric | What it counts |
+| --- | --- |
+| Calls | Scored calls in the selected date range and filters. |
+| Dials | Dials the person placed in the selected date range, answered or not. |
+| Current streak (flame) | Consecutive days the person has been active on Zell, as of today. Filters don't change it. |
+| Engagement | How consistently the person reviews and acts on their coaching feedback, from `0.0` to `10.0`, over the 28 days ending on the selected end date. Green from `7`, amber from `4`, red below `4`. See [Engagement Score](/guides/engagement-score). |
+| Feedback read | Feedback comments the person read in the selected date range, on any call and signal. |
+
+An alert icon next to the name marks people with an engagement score below `3.0`. They are probably not reading their coaching feedback.
 
 **Coaching need** runs from `0` to `10`. It shows how far the person's scored calls are from a 10, weighted by how coachable those moments are. A higher score means there is more to gain from coaching. The small bar under the score turns green, amber, or red as coaching need rises.
 
 When a full date range is set, an arrow next to the score shows how coaching need changed against the previous period. Green means coaching need went down.
 
-The list is sorted from highest to lowest coaching need. The first person is selected when the list loads; select another row to review that person in the card next to it.
+The list is sorted from highest to lowest coaching need. Use the sort menu in the column header to sort by **Calls** or **Engagement** instead, or reverse the order. The first person is selected when the list loads; select another row to review that person in the card next to it.
 
 ## Review Their Signals
 

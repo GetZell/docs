@@ -18,19 +18,19 @@ Internal source references:
 
 - `zell-backend-ts/prisma/queries/coachingInsightsQueries.ts`
 - `zell-backend-ts/src/services/coachingInsights/index.ts`
-- `zell-frontend/src/components/teamManagement/coachingInsights/MemberDetailPanel.tsx`
-- `zell-frontend/src/components/teamManagement/coachingInsights/TeamPerformancePanel.tsx`
+- `zell-frontend/src/components/teamManagement/coachingInsights/CoachingInsightsStats.tsx`
+- `zell-frontend/src/components/teamManagement/coachingInsights/TeamPerformanceRow.tsx`
+- `zell-frontend/src/components/teamManagement/coachingInsights/MemberCoachingMetrics.tsx`
 
 ## Where It Appears
 
 | Surface | Value shown |
 | --- | --- |
 | Coaching Insights overview | `stats.avgEngagement`, the team-level engagement score for the current filters. |
-| Member row/detail | `member.engagement`, the selected user's engagement score. |
-| Member detail trend | `previousEngagement`, returned only when the current request includes both `dateFrom` and `dateTo`. |
-| Weekly engagement report | Member engagement values are sorted and summarized in email/Slack reports. |
+| Member row | `member.engagement` from the overview, shown in each row of "Who needs the most help". The rows can be sorted by it. |
+| Member detail response | `engagement` and `previousEngagement` (the latter only when the request includes both `dateFrom` and `dateTo`). The current dashboard does not display them. |
 
-The frontend formats member engagement with one decimal. Member detail also uses status colors:
+The frontend formats member engagement with one decimal. The member row's engagement icon and the overview card use status colors:
 
 | Score range | UI status |
 | --- | --- |
@@ -38,7 +38,7 @@ The frontend formats member engagement with one decimal. Member detail also uses
 | `>= 4` and `< 7` | Amber |
 | `< 4` | Red |
 
-Team performance rows show a critical-engagement warning when a member's engagement is below `3`.
+Member rows also show a critical-engagement warning next to the name when a member's engagement is below `3`.
 
 ## Eligible Snippets
 
