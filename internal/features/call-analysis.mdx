@@ -87,6 +87,7 @@ On the Conversation tab, each feedback card is tied to the transcript turn it re
 - **Passage highlight.** Hovering or selecting a card highlights every transcript turn from `transcriptIndex` to `transcriptEndIndex`.
 - **Two-way selection.** Clicking a card selects it and scrolls the transcript to its passage. Clicking the timestamp also seeks the recording to one second before the passage. Clicking a transcript line selects the card that starts on that line, otherwise the narrowest card whose passage covers it; a line with no feedback clears the selection.
 - **Layout.** In the side column, unselected cards show three lines of feedback and a one-line reply box (the dictation hint appears only once the box is focused). The selected card expands to show the full text and votes, and is placed level with its passage while the other cards move above and below it. If there is no room above, cards fall back to stacking downwards.
+- **Selecting lines.** Clicking, dragging, or shift-clicking transcript lines never hides feedback: the coaching rail (or the inline cards on narrow screens) stays rendered while lines are selected and after the selection is cleared with Escape or a background click. Only admins (`isAdminOrInternalToolAdmin`) get the **Add feedback** box, and only when the selection includes at least one rep line; selecting only prospect lines shows "Select at least one rep message to leave feedback". Team leads and the call owner can reply to existing feedback but cannot add line feedback.
 - **Whole-call feedback.** A comment with no `transcriptIndex` is treated as feedback on the whole call. It is shown as a grey "Whole call" card pinned above the other cards, does not tint a transcript line, and adds no marker to the waveform.
 
 Source references:
@@ -95,6 +96,8 @@ Source references:
 - `src/components/analysis/inlineCoaching/FeedbackAnchoringContext.tsx`
 - `src/components/analysis/inlineCoaching/CardAnchorHeader.tsx`
 - `src/components/analysis/transcript/CoachingRail.tsx`
+- `src/components/analysis/transcript/Conversation.tsx`
+- `src/components/analysis/transcript/useTranscriptSelection.ts`
 - `src/components/analysis/transcript/cardLayout.ts`
 
 ## Summary and Feedback Text Formatting
