@@ -42,6 +42,7 @@
             "pages": [
               "guides/mcp-integration",
               "guides/aircall-integration",
+              "guides/crono-integration",
               "guides/gong-integration",
               "guides/hubspot-integration",
               "guides/meeting-recorder",

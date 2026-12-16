@@ -1,6 +1,6 @@
 ---
 title: "Integrations"
-description: "Connect Zell with Gong, Slack, Aircall, CloudTalk, HubSpot, tl;dv, Meeting Recorder, and calling providers"
+description: "Connect Zell with Gong, Slack, Aircall, CloudTalk, Crono, HubSpot, tl;dv, Meeting Recorder, and calling providers"
 icon: "plug"
 ---
 
@@ -33,6 +33,10 @@ Integrations connect Zell to external tools for calls, scorecards, notifications
 
   <Card title="tl;dv" icon="video">
     Imports customer-facing tl;dv recordings into Zell call analysis.
+  </Card>
+
+  <Card title="Crono" icon="phone">
+    Imports recorded Crono dialer calls every 15 minutes, with manual import.
   </Card>
 
   <Card title="Microsoft Teams" icon="video">
@@ -381,6 +385,63 @@ Exception autocapture is off. PostHog keeps usage metadata and intent, but not t
 
 Source: `src/ports/adapters/posthogAdapter.ts`, `@posthog/mcp` (`intent`, `sanitization`, and `truncation` extensions)
 
+## Crono Integration
+
+The Crono settings page lets an admin connect a tenant with a Crono public and private API key. A scheduled job then imports recorded Crono calls as real calls, and the admin can import recent calls by hand.
+
+**Where is it in the app?**
+
+The route is `/settings/tenant/:tenantId/crono`, built by `appRoutes.toTenantSettingsCronoPage`. The Settings sidebar shows it under `Integrations` with the label `Crono`, which only admins see. The page uses the shared call-import shell.
+
+Source: `src/appRoutes.ts`, `src/components/nav/settings/settingsNavItems.tsx`, `src/app/(auth)/settings/tenant/[tenantId]/crono/page.tsx`, `src/components/settings/callImport/`
+
+### Crono API Calls
+
+| Endpoint | Behavior |
+| --- | --- |
+| `GET /integrations/crono` | Returns `connected`, `minCallDurationSeconds` (60 when disconnected), and `lastSyncedAt`. |
+| `PUT /integrations/crono` | Body `apiKey`, `apiSecret`, optional `minCallDurationSeconds` (0 to 600, default 60). Zell first lists Crono users with the keys; a `401` or `403` from Crono returns `400 Invalid Crono API credentials`. Keys are stored encrypted in `tenant.integrations.crono`. |
+| `PATCH /integrations/crono/settings` | Body `{ minCallDurationSeconds }`. Shared with Aircall, Amplemarket, and CloudTalk. |
+| `GET /integrations/crono/calls` | Up to 100 calls from the last 30 days, newest first, with `matchesFilter`, `filterReasons` (`no_recording`, `too_short`, `user_not_on_zell`), and `alreadyImported`. |
+| `POST /integrations/crono/calls` | Body `callIds` (1 to 50). Returns one result per call with `callId` or `error`. |
+| `DELETE /integrations/crono` | Sets `tenant.integrations.crono` to null. Imported calls are kept. |
+
+All endpoints require an admin. Most return `400 Crono integration not connected` when there is no integration. Source: `src/api/integration/cronoRouter.ts`, `src/api/integration/integrationRouter.ts`, `src/schemas/integrationSchemas.ts`
+
+### Backend Import And Sync
+
+| Concern | Behavior |
+| --- | --- |
+| Scheduled job | `crono-sync-calls` runs every 15 minutes for every tenant with a stored key. A failure for one tenant is logged, the rest continue, and the job then fails so the error is visible. |
+| Sync window | Crono `Call` activities since `lastSyncedAt` minus 120 minutes, or the last 168 hours on the first sync. `lastSyncedAt` is set to the sync start time after a successful tenant sync. |
+| Eligible calls | The call has an `externalCallId` (otherwise `no_recording`), and is at least `minCallDurationSeconds` long. Calls without a duration count only when Crono feedback is `Connected`. |
+| User matching | The Crono user is matched with `UserService.resolveByEmailOrName`: same email, or else the same first and last name (case-insensitive). Unmatched calls are skipped. |
+| Duplicate detection | A real call in the tenant with the same `metadata.cronoCallId`. |
+| Recording | Downloaded from Crono's `Calls/{externalCallId}/recording`. A `404` or `204` means no recording, and the call is skipped. Stored in tenant-private storage. |
+| Call metadata | `audioSource = "crono"`, `cronoCallId`, `rawDigits`, participants, and the title `Crono - <prospect name>` (falls back to the phone number). |
+| Dials | Each scheduled sync records every Crono call in its window as a dial. |
+| Queueing | Each import enqueues a `call-processing` `process` job. |
+
+Source: `src/services/integration/crono.ts`, `src/ports/adapters/cronoAdapter.ts`, `src/jobs/workers.ts`, `src/jobs/handlers/scheduled.ts`
+
+### Manual Import Table
+
+The connected page lists the calls from `GET /integrations/crono/calls` with date, rep, contact, duration, and status. Calls with `filterReasons` are hidden until **Show excluded calls** is on. Only imported calls are disabled for selection.
+
+Manual import skips the duration check, so a too-short call can be imported. Per-call errors are `Call not found`, `Already imported`, `No recording available`, `User not on Zell`, and `Import failed`. The toast lists the distinct reasons, and failed calls stay selected for retry.
+
+Source: `src/components/settings/callImport/providers/crono/`, `src/hooks/api-hooks/tenants/mutations/useImportCronoCalls.ts`
+
+### Crono Edge Cases for Employee Q&A
+
+| Question | Accurate answer |
+| --- | --- |
+| Which Crono key is which? | The public key starts with `cpk_` and goes in `apiKey`. The private key starts with `csk_` and goes in `apiSecret`. |
+| Connected, but nothing is imported? | Most often recording is off in Crono, calls are shorter than the minimum duration, or the reps' Crono emails and names do not match Zell users. |
+| Are Crono outcomes mapped to Zell outcomes? | No. Crono has no outcome mapping. |
+| Can an admin import a call the sync skipped? | Yes, if it is from the last 30 days, has a recording, and the rep is in Zell. Too-short calls can be imported by hand. |
+| Does disconnecting delete imported calls? | No. It only removes the stored keys and settings. |
+
 ## Microsoft Teams Integration
 
 The Teams integration connects an individual Zell user to Microsoft Graph, subscribes to that user's Teams recording notifications, and imports recordings as real calls when Graph sends webhook events.
@@ -554,4 +615,4 @@ Source: `src/schemas/integrationSchemas.ts`, `src/ports/adapters/tldvAdapter.ts`
 
 ## Current Documentation Status
 
-This page now covers the Aircall, CloudTalk, and tl;dv settings integrations, defensive request/provider validation, backend import behavior, and sync failure modes. It should still be expanded with screenshots and customer-specific troubleshooting examples as they emerge.
+This page now covers the Aircall, CloudTalk, Crono, and tl;dv settings integrations, defensive request/provider validation, backend import behavior, and sync failure modes. It should still be expanded with screenshots and customer-specific troubleshooting examples as they emerge.
