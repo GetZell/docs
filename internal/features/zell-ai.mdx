@@ -133,6 +133,43 @@ If the tool argument is already wrong, inspect the user's request and the assist
 
 Backend sources: `src/schemas/zellAISchemas.ts` (`CreateCourseInputSchema`), `src/services/zellAI/skills/createCourse.ts`, `src/services/zellAI/pipelines/courseCreation/index.ts`, `src/services/zellAI/pipelines/courseCreation/prompts.ts`, and `src/services/zellAI/pipelines/courseCreation/steps.ts`. Regression coverage: `src/tests/services/zellAI/courseCreation.test.ts`.
 
+## Rep Coaching
+
+Rep 1:1 preparation runs through the assistant's own queries and follow-up answers, in Flare and in connected MCP clients. Both surfaces append the same shared coaching instructions: Flare adds them to its system prompt, and the MCP server adds them to its server instructions. There is no dedicated report tool for this workflow.
+
+| Topic | Expected behavior |
+| --- | --- |
+| Finding the rep | Searches the supplied name first, ignoring case and extra spaces. Asks only when the matches are ambiguous. |
+| Period | A named month uses exact UTC month boundaries and the stated year, otherwise the most recent occurrence of that month. The past week is used only when the user gives no period. |
+| KPIs | Accepts partial KPIs and keeps their source, person, and period. Does not ask for missing metrics or URLs. |
+| Evidence | Shows two or three independent call examples when available: context, rep behavior, prospect response, and a source link. Speakers are labeled and dialogue is translated into the user's language. Only transcripts are quoted; evaluator assessments are kept apart from what was said. |
+| Causes | Treated as hypotheses to discuss with the rep. Score associations do not prove causation. |
+| Recommended focuses | Listed under **Recommended focuses in Coaching Insights** (heading translated). Uses exact, untranslated names of existing scorecard signals. Several focuses may be ranked, each with evidence and one observable practice for the next 30 days. Unsupported focuses stay open, and a new priority does not drop earlier supported issues. |
+| Forms and action plans | Only on request. Reuses the findings and preserves the destination's structure. Commitments need the rep's confirmation. Filling an external form depends on browser or document tools from the host client, and success is reported only after a successful write. |
+
+Recommendations are not commitments. The assistant changes a rep's focus only through `set_coaching_focus`, an admin-only write tool. It shows the current and new focus and needs the user's approval before writing. It accepts only tenant signals that have already scored that rep's calls. The focus replaces the previous one and is not versioned. Team leads and admins can also set it on the rep's Coaching Insights page.
+
+### Evidence Retrieval
+
+The usual `query_database` scoping applies. `USER` viewers see only their own rows, calls, and sessions. Team leads see only users in their reporting hierarchy. Tenant and workspace filters are injected automatically. Coaching instructions do not widen access.
+
+`CallAnalysis.transcript` is an array of `{role, content, secondsFromStart, duration}`. Transcript positions and `CallComment.transcriptIndex` / `transcriptEndIndex` are zero-based. The query parser does not support `WITH ORDINALITY`; use JSON array indexing or `generate_series` for indexed slices, not an unordered `row_number()`.
+
+Query results cap the display of each long value at 4,000 characters. Selecting the same transcript column again is truncated the same way. Query smaller indexed slices or substrings when the needed evidence falls outside the displayed part. The stored value is not changed.
+
+For a disputed result, check the executed query's dates, joins, and filters against the request.
+
+### Retired User Report Tool
+
+The backend no longer registers `generate_user_report`. It is absent from the skill catalog and from MCP tools and prompts, and a direct MCP call returns `Unknown tool`. `generate_hiring_candidate_report` is still registered.
+
+The frontend still keeps a tool icon and running/done/failed labels for `generate_user_report`, so older conversations that used it still render a normal tool row.
+
+### Internal Source References
+
+- Backend: `src/services/zellAI/coachingInstructions.ts`, `src/services/zellAI/agent.ts`, `src/services/mcp/index.ts`, `src/services/zellAI/reports/index.ts`, `src/services/zellAI/tools/writeTraining.ts` (`set_coaching_focus`), `src/services/zellAI/primitives/queryDatabase/index.ts`, `src/services/zellAI/primitives/queryDatabase/schemaContext.ts`
+- Frontend: `src/components/flare/tools/meta.ts`, `src/messages/{en,de,fr,it}.json`
+
 ## Model Picker Defaults
 
 When the Zell AI chat model list loads, the frontend preselects an Opus model when one is available. This is a frontend picker default only; it does not change the backend model list or the backend-declared default.
@@ -149,4 +186,4 @@ Source: `src/hooks/zell-ai/modelSelection.ts`, `src/hooks/zell-ai/useZellAiChat.
 
 ## Current Documentation Status
 
-This page is a feature placeholder. It should be expanded with chat lifecycle, available tools, access-control rules, query limitations, and common support cases.
+This page covers scorecard and course creation, rep coaching, and model selection. Chat lifecycle, the full tool catalog, and common support cases still need coverage.
