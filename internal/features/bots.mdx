@@ -59,6 +59,31 @@ What doesn't go in:
 
 Mood picks the template, the speaking style, the voice and turn-taking settings, and how long silence is allowed before the call ends (15–20 seconds).
 
+In the bot creation form and the bot editor (**Call Settings** tab), each mood in the menu has a short description under its name, and the chosen mood's description is shown below the field:
+
+| Mood | Description in the UI |
+| --- | --- |
+| Nice | Friendly but busy. May hang up if you take too long to get to the point. |
+| Less Rude | Skeptical. Wants to discuss their problems before hearing your pitch. |
+| Rude | Impatient and dismissive. Will only listen if you quickly show how you can help with their problems. |
+| Sassy | Witty and unpredictable. Pushes back and takes the conversation off topic. |
+
+The menu only offers the moods that fit the call type:
+
+| Call type | Moods offered |
+| --- | --- |
+| Cold call | Nice, Less Rude, Rude, Sassy, plus Random (no description) |
+| Warm call | Nice, Less Rude, Rude |
+| Discovery | Less Rude, Sassy |
+| Demo, Proposal | Less Rude |
+| Check-in | Nice |
+| Customer care | Rude |
+| Gatekeeper, custom call types | Nice, Less Rude, Rude, Sassy |
+
+In the creation form the mood field stays disabled until a call type is picked, and a mood the new call type doesn't offer is cleared. Random appears there only when creating from a persona, not from a custom prompt. The editor also offers Random for cold calls, but the backend refuses to save it for a bot that isn't on LiveKit (see [Voice and the Call](#voice-and-the-call)). The descriptions are display text only; the stored values stay `NICE`, `LESS_RUDE`, `RUDE`, `SASSY` and `RANDOM`.
+
+Source: `zell-frontend/src/components/admin/bot/forms/formSelections.ts` (`getAvailableMoods`), `useAvailableMoodOptions.ts`, `tabs/CallSettingsTab.tsx`, and `src/components/admin/simulations/SimulationSettings.tsx`, `useSimulationSettings.ts`. Texts: `AgentMoodDescriptions` in `src/messages/*.json`.
+
 ### Difficulty and cooperation
 
 The bot starts with a cooperation level from the **scorecard's difficulty** (beginner high, intermediate medium, advanced low; intermediate if none is set), adjusted by mood. During the call it becomes more open when the rep does well on the scorecard's signals (weighted) and the playbook. Changing a scorecard therefore changes how its bots behave on the next call.
