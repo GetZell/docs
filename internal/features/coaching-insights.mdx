@@ -51,8 +51,7 @@ Coaching Insights answers four main questions:
 | Team performance | Reps ordered by average Zell Score. | Per-user call evaluation aggregates. |
 | Member detail | Selected rep's signal breakdown and engagement. | Per-signal scores, snippet counts, and read counts. |
 | Snippets modal | Coachable snippets for a selected rep and signal, loaded 5 at a time as the user scrolls. | Snippet evaluations plus hydrated transcript, replies, votes, reviewer, and audio. |
-| Personal workspace summary | Current user's total moments, reviewed moments, focus areas, and review progress. | Current-user member detail aggregated in the frontend. |
-| Personal skill gaps layout | The current user's focus areas and selected signal snippets in one inline workspace. | Current-user signal breakdown plus user-scoped snippet endpoint. |
+| Personal skill gaps layout | The current user's skill categories (Focus areas and Other signals tabs) and the selected signal's feedback in one inline workspace. | Current-user signal breakdown plus user-scoped snippet endpoint. |
 
 ---
 
@@ -164,7 +163,7 @@ The non-admin Coaching Insights router exposes read-only endpoints for the authe
 | --- | --- | --- | --- |
 | `GET /coaching-insights/overview` | `requireAuth` | `scorecardIds`, `callTypes`, `callOutcomes`, `dateFrom`, `dateTo`, `source` | Forces `userIds` to the current user. If the request has workspace context, overview data is also scoped to that workspace. |
 | `GET /coaching-insights/me` | `requireAuth` | `scorecardIds`, `callTypes`, `callOutcomes`, `dateFrom`, `dateTo`, `source` | Loads member detail for the current user only. No `userId` path or query parameter is accepted. |
-| `GET /coaching-insights/me/snippets?signalId={signalId}` | `requireAuth` | `signalId`, `scorecardIds`, `callTypes`, `callOutcomes`, `dateFrom`, `dateTo`, `source`, `cursor`, `limit` | Loads snippets for the current user and uses the current user as the snippet viewer. |
+| `GET /coaching-insights/me/snippets?signalId={signalId}` | `requireAuth` | `signalId`, `scorecardIds`, `callTypes`, `callOutcomes`, `dateFrom`, `dateTo`, `source`, `cursor`, `limit`, `status` | Loads snippets for the current user and uses the current user as the snippet viewer. `status` is `open` (default) or `reviewed`. |
 
 Validation is handled by `UserCoachingInsightsSchema` and `UserCoachingInsightsSnippetsSchema`. `signalId` is required and must be a UUID for `/coaching-insights/me/snippets`; invalid values return a bad request before the service layer runs. The call type and outcome parameters are validated as strings, then split into labels by `parseCoachingInsightsFilters`.
 
@@ -182,11 +181,13 @@ The Calls page mounts `UserCallsWorkspace`. It shows **What to work on** (this p
 | --- | --- | --- |
 | View toggle | `UserCallsWorkspace`, `useUserCallsWorkspaceViewModel` | No backend call. `/calls?view=coaching` and `/calls?view=list` pick the view; plain `/calls` opens the last used view from localStorage key `calls-view`, falling back to coaching. |
 | Source tabs | `ReportTypeTabs` rendered by `UserCallsWorkspace` | No backend call. Sets the `source` used by both views; see Personal Workspace Filters. |
-| Workspace summary | `UserCoachingWorkspaceSummary` | Uses `GET /coaching-insights/me` through `useUserCoachingInsightsDetail`. |
-| Skill gaps | `SkillGapsLayout` | Shows focus areas in a left column and the selected signal's snippets inline with `SnippetsList scope="user"`. |
-| Snippets list | `SnippetsList`, `useScopedCoachingInsightsSnippets` | Uses `GET /coaching-insights/me/snippets?signalId=...` when `scope="user"`; admin views keep using the admin member snippets endpoint. |
+| Skill categories | `SkillGapsLayout`, `SkillCategoriesPanel` | Uses `GET /coaching-insights/me` through `useUserCoachingInsightsDetail`. Shows the signals in a left column with **Focus areas** and **Other signals** tabs, and the selected signal's feedback inline with `SnippetsList scope="user"`. |
+| Open feedback | `SnippetsList`, `SnippetCarousel` | Uses `GET /coaching-insights/me/snippets?signalId=...&status=open`. Shows one card at a time with "N items to review" and previous/next buttons (arrow keys also work). |
+| Reviewed feedback | `ReviewedSnippets` | Uses the same endpoint with `status=reviewed`. Cards start collapsed. Hidden when there are none. |
 
-Signals in the personal workspace are sorted by highest `snippetCount`, then by lowest `avgScore`. The personal workspace no longer stores or restores a layout choice; it only keeps the selected signal in component state. When there is no selected signal state, the first sorted signal is selected by default.
+Signals come from `GET /coaching-insights/me` and are sorted by ascending `avgScore`, so the weakest signal is first. `SkillCategoriesPanel` splits them into **Focus areas** (signals in the user's coaching focus, from `useUserCoachingFocus`) and **Other signals**, and opens the Focus areas tab when the user has any. Its sort control (`useCoachingSort`) defaults to **Performance / 10** ascending and can switch to **Feedback received** (`snippetCount`) or reverse the order. Each row shows the signal name, average score out of 10, the previous-period delta, and a "N to review" pill when `pendingCount > 0`; personal rows hide the read count and the score bar.
+
+The selected signal is kept in component state. A manual selection stays while that signal is still in the list. Otherwise the weakest focus-area signal is selected, then the weakest signal overall. The layout choice is not stored.
 
 ### Personal Workspace Filters
 
@@ -201,7 +202,7 @@ One filter state (`useCallsFilters`) drives both views and both source tabs. `Ca
 
 The personal workspace has no scorecard filter. `GET /coaching-insights/me` and `/me/snippets` still accept `scorecardIds`, but the Calls page does not send it.
 
-The personal snippets list sorts loaded snippets so snippets with replies appear first. Score badges are hidden in user scope (`showScoreBadges={false}`), while admin scope keeps score badges visible.
+On an open card, **Agree** posts the localized "I agree, thanks!" reply as an acknowledgement, marks the feedback as read, and moves the card to Reviewed. **Discuss it** opens the reply box; a normal reply keeps the card open. Score badges and vote buttons are hidden in user scope; admin scope shows score badges, and vote buttons are only shown to admins.
 
 ---
 
@@ -310,7 +311,7 @@ Member engagement uses the same snippet score, coachability, dislike, source, da
 
 ## Coachable Snippets
 
-The snippets modal opens from a member signal card or a personal workspace focus area and loads snippets for one user and one signal.
+The admin snippets panel opens from a member signal card. In the personal workspace, selecting a skill category loads its snippets inline. Both load snippets for one user and one signal.
 
 | Rule | Behavior |
 | --- | --- |
@@ -319,7 +320,8 @@ The snippets modal opens from a member signal card or a personal workspace focus
 | Score rule | `SnippetEvaluation.score` is below the rep's average snippet score over the last 30 days (`userAverageSnippetScore`). |
 | Coachability rule | `SnippetEvaluation.coachability > 5`. |
 | Vote exclusion | Snippets with any `DISLIKE` vote are excluded. |
-| Sort order | Highest coachability first, then lowest score, then feedback ID. |
+| Sort order | Highest coachability first, then lowest score, then feedback ID. When the viewer is the rep (always on the current-user endpoint), unanswered snippets come first, then the newest call, then feedback ID. |
+| Open or reviewed | Rep view only. A snippet is reviewed when the rep's latest reply on it is an acknowledgement (`CallCommentReply.isAcknowledgement`). `status=open` returns the rest. |
 | Page size | The frontend requests `limit=5`. The schema accepts `1` to `100`; the backend default is `5`. |
 | Pagination | Keyset cursor. The frontend sends the previous page's `nextCursor` as JSON in `cursor` and loads the next page when a sentinel below the list comes within 400 pixels of the viewport. |
 | Hydration | Adds transcript context, replies, viewer vote, reviewer, recording URL, and call metadata. |
@@ -337,7 +339,7 @@ Snippets endpoints return an object wrapper, not a bare array:
 
 This applies to both `GET /admin/coaching-insights/member/{userId}/snippets` and `GET /coaching-insights/me/snippets`. A page that is full (as many rows as `limit`) always returns a `nextCursor`, so the last request can come back empty; a shorter page returns `null`. For admin requests by a team lead, an out-of-subtree member request returns `{ snippets: [], nextCursor: null }` instead of leaking whether the user has coachable moments. For personal workspace requests, the frontend enables the user endpoint only when a `signalId` is present.
 
-The frontend sorts loaded snippets so snippets with replies appear first. Audio playback is coordinated so only one snippet plays at a time.
+Both scopes use `useCoachingInsightsSnippetPages`, a React Query infinite query, and keep the server order across loaded pages, so adding a reply does not move a card. Loaded pages stay in the cache while comments, read status, votes, or Flare replies refresh. Marking feedback as read invalidates both `coaching-insights-snippets` and `user-coaching-insights-snippets`. Admin cards start expanded and can be collapsed from the header; open cards in the personal workspace cannot be collapsed. Audio playback is coordinated so only one snippet plays at a time.
 
 <Note>
 For the shared snippet hydration behavior, see [Snippet Selection Logic](/internal/features/backend-snippet-selection).
@@ -400,7 +402,8 @@ Deltas are rounded to one decimal and hidden when the change is `0` or no previo
 | No users after filter intersection | Empty overview. |
 | No scored valid calls | Stats are `0`, member and trend lists can be empty. |
 | Personal workspace has no detail response | The frontend renders nothing after loading. |
-| Personal workspace has no signals | `SkillGapsLayout` shows "No coachable moments". |
+| Personal workspace has no signals | `SkillGapsLayout` shows "No coachable moments available". |
+| Selected signal has no open feedback | The personal workspace shows "Nothing left to reply to". |
 | Team lead requests member detail outside subtree | Empty member detail. |
 | Team lead requests snippets outside subtree | `{ snippets: [], nextCursor: null }`. |
 | Signal has no eligible snippets | Member signal card shows no coachable moments. |
@@ -422,8 +425,8 @@ Deltas are rounded to one decimal and hidden when the change is `0` or no previo
 | Overview query key | `coaching-insights-overview`, group CSV, user CSV, then date, scorecard, call type, call outcome, and source values |
 | Member query key | `coaching-insights-member`, user ID, then the same filter values |
 | Snippet query key | `['coaching-insights-snippets', userId, 'infinite', signalId, ...filterValues]` (React Query infinite query) |
-| Personal detail query key | `user-coaching-insights-detail` plus date, scorecard, and source filter values |
-| Personal snippets query key | `user-coaching-insights-snippets` plus signal, date, scorecard, and source filter values |
+| Personal detail query key | `user-coaching-insights-detail` plus date, scorecard, call type, call outcome, and source values |
+| Personal snippets query key | `['user-coaching-insights-snippets', status, 'infinite', signalId, ...filterValues]` |
 | Focus query key | `coaching-insights-focus`, user ID |
 | Personal source storage | `calls-coaching-insights-source` |
 | Personal filter storage | `calls-call-types`, `calls-call-outcomes`, `calls-date-range` |
@@ -470,8 +473,12 @@ Deltas are rounded to one decimal and hidden when the change is `0` or no previo
 | Score trend chart | `zell-frontend/src/components/teamManagement/coachingInsights/ScoreTrendChart.tsx` |
 | Score trend chart display helpers | `zell-frontend/src/components/teamManagement/coachingInsights/scoreTrendChartUtils.ts` |
 | Score trend chart tests | `zell-frontend/src/components/teamManagement/coachingInsights/ScoreTrendChart.test.tsx` |
-| Personal workspace summary | `zell-frontend/src/components/dashboard/user/UserCoachingWorkspaceSummary.tsx` |
 | Personal skill gaps layout | `zell-frontend/src/components/dashboard/user/coachingInsightsLearningLayouts.tsx` |
+| Personal skill categories panel | `zell-frontend/src/components/dashboard/user/SkillCategoriesPanel.tsx` |
+| Open feedback carousel | `zell-frontend/src/components/teamManagement/coachingInsights/SnippetCarousel.tsx` |
+| Reviewed feedback | `zell-frontend/src/components/teamManagement/coachingInsights/ReviewedSnippets.tsx` |
+| Snippet pagination | `zell-frontend/src/components/teamManagement/coachingInsights/usePaginatedCoachingInsightsSnippets.ts` |
+| Shared infinite snippet query | `zell-frontend/src/hooks/api-hooks/coaching-insights/queries/useCoachingInsightsSnippetPages.ts` |
 | Personal detail hook | `zell-frontend/src/hooks/api-hooks/coaching-insights/queries/useUserCoachingInsightsDetail.ts` |
 | Personal snippets hook | `zell-frontend/src/hooks/api-hooks/coaching-insights/queries/useUserCoachingInsightsSnippets.ts` |
 | Frontend API hooks | `zell-frontend/src/hooks/api-hooks/coaching-insights` |
