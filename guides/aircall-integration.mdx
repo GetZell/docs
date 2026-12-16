@@ -81,11 +81,50 @@ After an admin invites a new user, a popup lets them connect that user to Aircal
 
 See [Invite Users](/guides/invite-users) for how to send the invitation.
 
+Zell matches each Aircall call to the Zell user with the same email address, or else the same name. Calls from Aircall users who are not in Zell are not imported.
+
+## Check connected numbers
+
+**Connected Numbers** on the Aircall page shows each Zell user, the matching Aircall user, and the numbers connected to this integration. The summary shows how many users have a connected number.
+
+- **Connected**: the user has a matching Aircall user and at least one connected number.
+- **No connected numbers**: the Aircall user was found, but none of their numbers is connected to the integration.
+- **Not found**: no Aircall user matches this Zell user.
+
+A number marked **Recording off** has call recording turned off in Aircall, so its calls can't be imported. Click **Test Connection** to check again.
+
+## Set the minimum call duration
+
+Under **Minimum call duration**, enter a value from 0 to 600 seconds and click **Save**. The default is 60 seconds.
+
+Calls at least this long are imported automatically. Shorter calls are not imported automatically and do not use analysis minutes.
+
+## Import calls manually
+
+**Import Aircall calls** lists your 50 most recent Aircall calls from the last 30 days. Each row shows the call date and direction, the user, the number, the duration, the tags, and a status:
+
+- **Available**: the call meets your settings.
+- **Imported**: the call is already in Zell and cannot be selected again.
+- **Too short** or **No recording**: the call is excluded.
+
+Excluded calls are hidden by default. Turn on **Show excluded calls** to see them. Click **Refresh** to load the latest calls.
+
+1. Select one or more calls. The header checkbox selects or clears all visible calls that are not imported yet.
+2. Click **Import selected**.
+
+You can import a call marked **Too short** this way. Calls without a recording, or from users who are not in Zell, cannot be imported. If some calls fail, Zell keeps them selected so you can retry.
+
 ## Map Aircall tags
 
 Aircall tags can be mapped to a Zell call type, a call outcome, or both. When a mapped tag is present on an imported call, Zell uses the mapped value instead of automatic classification.
 
 Follow the [Aircall tag mapping](/guides/custom-call-types-outcomes#aircall) steps in Custom Call Types & Outcomes. That section covers **Refresh Tags**, choosing a call type and outcome for each tag, and saving the mapping.
+
+## Disconnect Aircall
+
+Click **Disconnect** on the Aircall page. Zell stops importing new calls. Calls already imported stay in Zell.
+
+Disconnecting also clears your tag mappings and minimum call duration. Set them again if you reconnect.
 
 ## Calls missing from Zell
 
@@ -95,6 +134,8 @@ When calls from a number are missing, check that number's recording settings fir
 - Both dropdowns are **Start recording automatically** or **Start automatically with agent control**.
 - The same settings are applied on every number the team uses.
 - The rep was connected to Aircall from the popup shown when an admin invited them.
+- The call is at least as long as your minimum call duration.
+- The rep uses the same email address in Aircall and Zell. **Connected Numbers** shows who is matched.
 
 <Note>
   Aircall does not save a recording for an internal call, a recording shorter than 5 seconds, a recording longer than 4 hours, or a call with fewer than two participants. A call Aircall did not record does not show up in Zell.

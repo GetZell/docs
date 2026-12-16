@@ -20,7 +20,7 @@ Integrations connect Zell to external tools for calls, scorecards, notifications
   </Card>
 
   <Card title="Aircall" icon="phone">
-    Provider settings and call workflows for Aircall-connected tenants.
+    Imports recorded Aircall calls through a webhook, with manual import and tag mapping.
   </Card>
 
   <Card title="CloudTalk" icon="phone">
@@ -43,6 +43,71 @@ Integrations connect Zell to external tools for calls, scorecards, notifications
     Connects Google or Outlook calendars so a meeting bot records external meetings.
   </Card>
 </CardGroup>
+
+## Aircall Integration
+
+The Aircall settings page lets an admin connect Aircall with OAuth, check which users have connected numbers, set the minimum call duration, import recent calls by hand, and map Aircall tags to call types and outcomes.
+
+**Where is it in the app?**
+
+The route is `/settings/tenant/:tenantId/aircall`, built by `appRoutes.toTenantSettingsAircallPage`. `/settings/aircall` redirects there for the signed-in tenant. The Settings sidebar shows it under `Integrations`, which only admins see. The page uses the shared call-import shell, like CloudTalk and Crono.
+
+Source: `src/appRoutes.ts`, `src/components/nav/settings/settingsNavItems.tsx`, `src/app/(auth)/settings/tenant/[tenantId]/aircall/page.tsx`, `src/components/settings/callImport/CallImportSettingsClient.tsx`, `src/components/settings/aircall/AircallSettingsSections.tsx`
+
+### Aircall API Calls
+
+| Frontend action | Hook | Method and endpoint | Notes |
+| --- | --- | --- | --- |
+| Load status | `useGetCallImportIntegration`, `useGetAircallIntegration` | `GET /integrations/aircall` | Returns `connected`, `companyName`, `minCallDurationSeconds`, tags, and mappings. |
+| Connect | `useAuthorizeCallImport` | `GET /integrations/aircall/authorize` | Returns the Aircall OAuth URL. The callback stores tokens and registers the webhook. |
+| Disconnect | `useDisconnectCallImport` | `DELETE /integrations/aircall` | Deletes the webhook and sets `integrations.aircall` to null, so mappings and settings are lost. |
+| Save minimum duration | `useUpdateCallImportSettings` | `PATCH /integrations/aircall/settings` | Body `{ minCallDurationSeconds }`, 0 to 600. Default 60. |
+| Load recent calls | `useGetAircallCalls` | `GET /integrations/aircall/calls` | Newest 50 calls from the last 30 days, with `matchesFilter`, `filterReasons`, and `alreadyImported`. |
+| Import selected calls | `useImportAircallCalls` | `POST /integrations/aircall/calls` | Body `{ callIds }`. Returns one result per call. |
+| Load user connections | `useGetAircallUserConnections` | `GET /integrations/aircall/user-connections` | **Test Connection** adds `bust=true`, which clears the cached Aircall data first. |
+| Refresh tags | `useRefreshAircallTags` | `POST /integrations/aircall/refresh-tags` | Reloads available tags from Aircall. |
+| Auto Map | `useAutoSuggestAircallTagMappings` | `POST /integrations/aircall/auto-suggest-mappings` | Suggestions only. The admin still saves them. |
+| Save call-type mappings | `useUpdateAircallTagMappings` | `PATCH /integrations/aircall/tag-mappings` | Tag to call type. |
+| Save outcome mappings | `useUpdateAircallOutcomeMapping` | `PUT /integrations/aircall/outcome-mapping` | Tag to outcome. |
+
+All endpoints require an admin. Source: `src/api/integration/aircallRouter.ts`, `src/api/integration/integrationRouter.ts`, `src/hooks/api-hooks/tenants/`
+
+### Backend Import
+
+| Concern | Behavior |
+| --- | --- |
+| Automatic import | Aircall sends `call.comm_assets_generated` to the webhook. Zell imports the call when it has a recording, is at least `minCallDurationSeconds` long, is not imported yet, and its Aircall user matches a Zell user. |
+| Dials | `call.ended` for outbound calls records a dial. It does not import a call. |
+| User matching | `UserService.resolveByEmailOrName`: same email, or else the same name (case-insensitive). |
+| Duplicate detection | A real call with the same `metadata.aircallCallId`, or the legacy title `Aircall - <id>`. |
+| Call metadata | `audioSource = "aircall"`, `aircallCallId`, `callType` and `callOutcome` from tag mappings, `callDirection`, `language`, `rawDigits`, and the title `Aircall - <id>`. |
+| Queueing | Each import enqueues a `call-processing` `process` job. |
+| Webhook health | `aircall-webhook-health` runs every 6 hours and reports tenants whose webhook is inactive or points to the wrong URL. |
+
+Source: `src/services/integration/aircall.ts`, `src/api/webhook/aircall/index.ts`, `src/jobs/workers.ts`
+
+### Manual Import Table
+
+The connected page shows the newest 50 calls from the last 30 days with date and direction, user, number, duration, tags, and status. Calls with `filterReasons` are hidden until **Show excluded calls** is on. `too_short` shows as `Too short`; any other reason shows as `No recording`. Imported calls cannot be selected.
+
+Manual import skips the duration check, so a too-short call can be imported. Per-call errors are `Call not found`, `No recording available`, `Already imported`, `User not on platform`, and `Import failed`. Failed calls stay selected so the admin can retry them.
+
+Source: `src/components/settings/callImport/providers/aircall/`, `src/components/integrations/useCallImportSelection.ts`, `src/hooks/api-hooks/tenants/mutations/useImportAircallCalls.ts`
+
+### Connected Numbers
+
+The table matches each Zell user to an Aircall user and lists the numbers connected to this Aircall integration. Statuses are `connected`, `no_numbers`, and `not_found`. A number with `liveRecordingActivated: false` shows a `Recording off` warning, because Aircall will not record its calls.
+
+Source: `src/components/settings/aircall/AircallUserConnectionsSection.tsx`, `AircallUserConnectionsTable.tsx`
+
+### Aircall Edge Cases for Employee Q&A
+
+| Question | Accurate answer |
+| --- | --- |
+| Why was a call not imported automatically? | It has no recording, is shorter than the minimum duration, its Aircall user does not match a Zell user, or it was already imported. Check the number's recording setting first. |
+| Can an admin import a too-short call? | Yes. Turn on **Show excluded calls** and import it from the list. |
+| Why does the list not show an older call? | The list holds only the newest 50 calls from the last 30 days. |
+| Does disconnecting delete imported calls? | No. It removes the tokens, webhook, tag mappings, and minimum duration. |
 
 ## CloudTalk Integration
 
@@ -485,4 +550,4 @@ Source: `src/schemas/integrationSchemas.ts`, `src/ports/adapters/tldvAdapter.ts`
 
 ## Current Documentation Status
 
-This page now covers the CloudTalk and tl;dv settings integrations, defensive request/provider validation, backend import behavior, and sync failure modes. It should still be expanded with screenshots and customer-specific troubleshooting examples as they emerge.
+This page now covers the Aircall, CloudTalk, and tl;dv settings integrations, defensive request/provider validation, backend import behavior, and sync failure modes. It should still be expanded with screenshots and customer-specific troubleshooting examples as they emerge.

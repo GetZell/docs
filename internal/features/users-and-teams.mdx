@@ -77,6 +77,22 @@ The form accepts one email at a time. There is no bulk invitation control for re
 - **No email:** check the address and spam folder, confirm the tenant is not a demo, and inspect notification delivery if needed. Creating the record and delivering its email are separate operations.
 - **Expired link:** create a replacement through the UI, or use the admin resend endpoint. Do not describe expired pending records as valid links.
 
+## Verified User Onboarding
+
+Every eligible user gets the onboarding call email once their email is verified. There are two triggers:
+
+1. A user is created with `emailVerifiedAt` already set.
+2. An existing user's `emailVerifiedAt` changes from empty to set.
+
+No email is queued when the user has `isTestUser`, has the `HIRING_ASSESSMENT_CANDIDATE` role, or belongs to a tenant with `isDemo`. Admins get the admin version; every other role gets the standard version. Content and configuration are described in [Notifications](/internal/features/notifications#onboarding-call-email).
+
+If a newly verified user did not get the email, check:
+
+- The user is not a test user or hiring candidate, and the tenant is not a demo tenant.
+- `emailVerifiedAt` was set at creation or changed from empty to set.
+- The `notification-delivery` worker is running and email delivery works.
+- A job `onboarding-call-<userId>` was not already created.
+
 ## Invitation APIs
 
 | Method and path | Purpose |
@@ -103,5 +119,6 @@ Verified against the application source on September 10, 2026.
 | Seat accounting | `zell-backend-ts/src/services/tenant/index.ts` |
 | Email callbacks | `zell-backend-ts/prisma/callbacks/invitation.ts` |
 | Invitation acceptance | `zell-backend-ts/src/services/auth/index.ts` |
+| Onboarding call email trigger | `zell-backend-ts/prisma/callbacks/user.ts` |
 
 For workspace organization and manager relationships, see [Workspaces](/guides/workspaces). For permission concepts, see [Access Control](/internal/features/access-control).

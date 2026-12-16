@@ -41,6 +41,28 @@ The window uses the tenant's `notificationPreferences.dailyReviewReminder.timezo
 
 Other notification types keep their existing schedules.
 
+## Onboarding Call Email
+
+The `onboardingCall` template sends a short personal welcome email from Moritz with the subject "Welcome to Zell". It invites a newly verified user to book a 15-minute call. It is email-only, so a tenant's default Slack preference does not move it to Slack.
+
+The email contains the recipient's first name (or `there` when the user has no name), copy for the recipient's role, the booking link, and Moritz's photo. Replies go to Moritz through the `Reply-To` header. Who receives it is described in [Users & Teams](/internal/features/users-and-teams#verified-user-onboarding).
+
+| Role | Copy |
+| --- | --- |
+| `ADMIN`, `INTERNAL_TOOL_ADMIN` | Help setting up the team structure and tailoring Zell. Uses `isAdminRole`. |
+| Any other role that receives it | How to review calls, spot what to improve, and coach yourself. Includes a short quote from a customer rep. |
+
+| Environment variable | Purpose |
+| --- | --- |
+| `ONBOARDING_CALL_URL` | Booking link in the email |
+| `ONBOARDING_SENDER_EMAIL` | `Reply-To` address |
+| `ONBOARDING_SENDER_IMAGE_URL` | Sender photo. Must be publicly reachable by email clients. |
+| `EMAIL_FROM` | Sender address of the shared email service. The onboarding email does not change it. |
+
+Defaults are set in `src/common/utils/envConfig.ts`.
+
+The user callback queues the job with the ID `onboarding-call-<userId>`. The fixed ID stops the same user from getting a second job when both trigger paths fire.
+
 ## Source References
 
 | Area | Source |
@@ -49,3 +71,6 @@ Other notification types keep their existing schedules.
 | Delivery window and channel handling | `zell-backend-ts/src/jobs/handlers/notificationDelivery.ts` |
 | Queue delay option | `zell-backend-ts/src/ports/queuePort.ts` |
 | Delivery timing tests | `zell-backend-ts/src/tests/jobs/streakNotificationDelivery.test.ts` |
+| Onboarding call trigger and job ID | `zell-backend-ts/prisma/callbacks/user.ts` |
+| Onboarding call template and reply-to | `zell-backend-ts/src/notifications/templates/onboardingCall.ts` |
+| Onboarding call email content | `zell-backend-ts/src/emails/OnboardingCall.tsx` |
