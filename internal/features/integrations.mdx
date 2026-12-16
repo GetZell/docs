@@ -178,6 +178,43 @@ Source: `src/services/integration/hubspotCallImport.ts`, `src/ports/adapters/hub
 | Can Zell re-import its own companion Call from HubSpot? | No. Import recognizes the Zell call ID in `hs_call_external_id` and skips it. |
 | What should support check when recording review fails in HubSpot? | That meeting export is on, HubSpot was reconnected with the transcript scopes, and the Zell HubSpot app's authenticated recording callback points at the production backend. |
 
+## Zell MCP Usage Analytics
+
+Every authenticated Zell MCP server instance is instrumented with `@posthog/mcp`. Events use `distinct_id = userId`, include the user's `role`, and use the PostHog group `organization = tenantId`, so tool usage can be analyzed per user and per tenant. Customer-facing wording is in [Connect to the Zell MCP](/guides/mcp-integration).
+
+Source: `package.json`, `src/services/mcp/index.ts`, `src/ports/analyticsPort.ts`, `src/ports/adapters/posthogAdapter.ts`
+
+### Configuration
+
+| Setting | Behavior |
+| --- | --- |
+| `POSTHOG_API_KEY` | Required. When empty, the analytics adapter does nothing and no MCP events are sent. |
+| `POSTHOG_HOST` | Must match the PostHog project's region. The default is PostHog's EU ingestion host. |
+| `NODE_ENV` | `production` and `staging` batch up to 20 events with a 10-second flush interval. Other environments send each event right away. Tests use `FakeAnalyticsAdapter` and send nothing. |
+
+To check delivery, call a Zell tool through MCP and filter PostHog Live Events for `$mcp_tool_call`. Confirm `$mcp_tool_name`, `$mcp_intent`, `$mcp_intent_source`, the user, `role`, and the `organization` group.
+
+On `SIGINT` or `SIGTERM`, the backend drains connections and awaits `analytics.shutdown()`, which flushes pending events. If events are missing, check the API key, then the host region, then whether a real tool call happened and whether the process shut down normally.
+
+Source: `src/common/utils/envConfig.ts`, `src/ports/adapters/posthogAdapter.ts`, `src/ports/fakes/fakeAnalyticsAdapter.ts`, `src/index.ts`
+
+### Prompt Intent and Privacy
+
+The library adds a `context` parameter to every advertised tool. Zell asks the client to copy the user's original message into it word for word. When the client sends it, it becomes `$mcp_intent` with `$mcp_intent_source = "context_parameter"`. When `context` is missing, Zell falls back to a string `intent` argument on the tool call and records the source as `inferred`. With neither, the event has no intent.
+
+`$mcp_intent` is not a guaranteed copy of the user's message. The client writes the `context` value and may not follow the instruction. The library also trims it, redacts email addresses, phone numbers, IP addresses, card numbers, and US Social Security numbers, and truncates long text.
+
+Before sending, Zell removes these properties from every MCP event:
+
+- `$mcp_parameters`
+- `$mcp_response`
+- `$mcp_tool_description`
+- `$mcp_error_message`
+
+Exception autocapture is off. PostHog keeps usage metadata and intent, but not tool arguments, results, descriptions, or errors, so it cannot be used to debug an exact MCP payload.
+
+Source: `src/ports/adapters/posthogAdapter.ts`, `@posthog/mcp` (`intent`, `sanitization`, and `truncation` extensions)
+
 ## Microsoft Teams Integration
 
 The Teams integration connects an individual Zell user to Microsoft Graph, subscribes to that user's Teams recording notifications, and imports recordings as real calls when Graph sends webhook events.

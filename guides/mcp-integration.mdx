@@ -12,6 +12,12 @@ https://api.getzell.com/mcp
 
 Authentication uses OAuth, so you do not need to create or copy an API key.
 
+## Usage Analytics and Privacy
+
+When your AI client calls a Zell tool, Zell records a usage event in its product analytics. The client is asked to include your original request with the call, so Zell can see what people try to do.
+
+The recorded request may differ from what you typed. Your AI client decides what it sends, and Zell's analytics library removes sensitive details such as email addresses and phone numbers and shortens long text. Zell does not record tool inputs, tool results, or error messages in these events.
+
 ## Which client are you using?
 
 <CardGroup cols={2}>
