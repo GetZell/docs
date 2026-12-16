@@ -125,7 +125,7 @@ The CloudTalk settings page lets an admin connect a tenant with a CloudTalk API 
 
 The route is `/settings/tenant/:tenantId/cloudtalk`, built by `appRoutes.toTenantSettingsCloudtalkPage`. The Settings sidebar shows it under `Integrations` with the label `CloudTalk`, after Amplemarket. Only admins see the `Integrations` section.
 
-Source: `src/appRoutes.ts`, `src/components/layouts/SettingsNav.tsx`, `src/app/(auth)/settings/tenant/[tenantId]/cloudtalk/`
+Source: `src/appRoutes.ts`, `src/components/nav/settings/settingsNavItems.tsx`, `src/app/(auth)/settings/tenant/[tenantId]/cloudtalk/page.tsx`
 
 **How does an admin connect?**
 
@@ -173,7 +173,7 @@ The connected page shows recent calls with agent, client, contact and number, du
 
 Each selected call returns its own result. Possible errors are `Call not found`, `Already imported`, `User not on platform`, and `No recording available`. Calls that fail stay selected so the admin can retry them.
 
-Source: `src/app/(auth)/settings/tenant/[tenantId]/cloudtalk/CloudtalkCallsList.tsx`, `useCloudtalkCallsViewModel.ts`, `src/components/integrations/useCallImportSelection.ts`
+Source: `src/components/settings/callImport/providers/cloudtalk/CloudtalkCallsList.tsx`, `useCloudtalkCallsViewModel.ts`, `src/components/integrations/useCallImportSelection.ts`
 
 ### CloudTalk Edge Cases for Employee Q&A
 
@@ -503,13 +503,13 @@ The tl;dv settings page lets an admin connect a tenant to tl;dv, tune import fil
 
 The route is `/settings/tenant/:tenantId/tldv`, built by `appRoutes.toTenantSettingsTldvPage`. The Settings sidebar shows it under `Integrations` with the label `tl;dv`.
 
-Source: `src/appRoutes.ts`, `src/components/layouts/SettingsNav.tsx`
+Source: `src/appRoutes.ts`, `src/components/nav/settings/settingsNavItems.tsx`
 
 **Who can see it from the frontend?**
 
 The Settings sidebar adds the `Integrations` section only when `session.user.role === UserRole.ADMIN`. Team leads can see the Team settings section, but not the tenant integration links. The tl;dv page component itself does not add an additional role check in the files reviewed; it relies on the app's existing authenticated settings routing and API authorization.
 
-Source: `src/components/layouts/SettingsNav.tsx`, `src/app/(auth)/settings/tenant/[tenantId]/tldv/page.tsx`
+Source: `src/components/nav/settings/settingsNavItems.tsx`, `src/app/(auth)/settings/tenant/[tenantId]/tldv/page.tsx`
 
 **What happens when the tenant is not connected?**
 
