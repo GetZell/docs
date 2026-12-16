@@ -33,19 +33,6 @@ Call Analysis preserves breadcrumb context when opened from call collections or 
 
 Source reference: `src/components/analysis/useCallAnalysisNavigation.ts`.
 
-## Summary Text Formatting
-
-Generated summaries and feedback explanations can contain literal escape characters, such as `\"`, `\'`, or `\n`, including in older saved calls. `ExplanationText` cleans these up at display time. It turns escaped and real line breaks into line breaks and removes one or more backslashes before a quote or apostrophe. Transcript references such as `[#12]` still become clickable timestamps.
-
-This is display-only. Stored analysis is not rewritten, and calls do not need to be regenerated. The component does not add paragraph breaks that the generated text does not contain.
-
-The same component renders the call summary, feedback cards, score reasons in call review, and the assessment attempt score summary.
-
-Source references:
-
-- `src/components/aiFeedback/analysis/components/explanationText.tsx`
-- `src/components/aiFeedback/analysis/components/explanationText.test.tsx`
-
 ## Recording Playback
 
 When a call includes video, Call Analysis displays the recording in a floating player alongside the shared waveform controls. Users can drag the player by its top grip and resize it from the bottom-left corner grip. The player starts at 320 pixels wide, with a usual minimum of 240 pixels. Its maximum size follows both the available viewport width and height instead of a fixed 640-pixel cap. It can shrink below the minimum in a smaller viewport. With the resize handle focused, the left and right arrow keys change the width in 20-pixel steps.
@@ -102,9 +89,9 @@ Source references:
 
 ## Summary and Feedback Text Formatting
 
-The Summary tab and the category feedback explanations both render through `ExplanationText`. Before rendering, it turns literal newline escapes (`\n`, `\r\n`, `\r`) and real carriage returns into line breaks, and removes backslashes in front of quotes (`\"` becomes `"`). The text uses `whitespace-pre-line`, so line breaks and blank lines stay visible while repeated spaces collapse.
+The Summary tab and the category feedback explanations both render through `ExplanationText`. Before rendering, it turns literal newline escapes (`\n`, `\r\n`, `\r`) and real carriage returns into line breaks, and removes one or more backslashes in front of a quote or apostrophe (`\"` becomes `"`). It doesn't add paragraph breaks that the generated text doesn't contain. The text uses `whitespace-pre-line`, so line breaks and blank lines stay visible while repeated spaces collapse.
 
-The fix runs in the browser at render time. Older saved summaries display correctly without regenerating the analysis or migrating stored data.
+The same component also renders score reasons in call review and the assessment attempt score summary. The fix runs in the browser at render time. Older saved summaries display correctly without regenerating the analysis or migrating stored data.
 
 Transcript references such as `[#12]` or `[#12-#14]` become clickable timestamp badges when the transcript index has a start time. References that cannot be resolved stay as plain text. When feedback items are passed in, each one with a `transcriptIndex` that the text does not already reference gets an extra timestamp badge at the end.
 
@@ -127,7 +114,7 @@ Source references:
   </Card>
 
   <Card title="Evaluation" icon="star">
-    Calls can include scorecard score, Zell score, categories, and signal-level results. The summary's Coaching Need ring shows the call's Zell score, the same value as the Coaching Need column in Calls History and the Real Calls Report. It is green below 3, yellow below 5, and red from 5 up.
+    Calls can include scorecard score, Zell score, categories, and signal-level results. The summary's Coaching Need ring shows the call's Zell score, the same value as the Coaching Need column in Calls History and the Real Calls Report. It is green below 3, amber below 5, and red from 5 up.
   </Card>
 
   <Card title="Inline Coaching" icon="message-circle">
