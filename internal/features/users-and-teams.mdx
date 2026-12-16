@@ -35,17 +35,31 @@ Customer guide: [Invite Users](/guides/invite-users).
 1. As an organization administrator, open **Settings → Tenant Settings → Team → Users**, or go directly to [User Management](https://app.getzell.com/settings/team/users).
 2. Click **Invite User**.
 3. Select the **Workspace**. The active workspace is used by default; a single workspace is selected automatically and its picker is hidden. Without a workspace, the remaining fields and submit button are disabled.
-4. Enter one **Email** address and choose **User** or **Admin**. These are the two roles exposed by this form; User is the default.
-5. Optionally select a **Group**, a **Manager**, and, for User invitations, a **Course**. The group list follows the selected workspace, and changing workspace resets the group selection.
+4. Enter one **Email** address and choose **User**, **Team Lead**, or **Admin**. User is the default.
+5. Optionally select a **Manager** (not for Admin) and, for User invitations, a **Course** and a **Group**. The group list follows the selected workspace, and changing workspace resets the group selection.
 6. Click **Invite**. The recipient receives an email with a link to complete setup. New users enter their name and password using the invited email address.
 
 German UI: **Einstellungen → Mandanteneinstellungen → Team → Benutzer → Benutzer einladen**, then **Einladen**.
+
+## Aircall Setup After an Invitation
+
+When the tenant's Aircall status is connected, a successful **User** or **Team Lead** invitation opens **Finish Aircall setup** after the invite dialog closes. Admin invitations do not show it. The popup lists the invited emails and links to the tenant's Zell integration in the Aircall dashboard, where the admin adds the person's numbers under **Connected numbers** → **Add numbers**. Nothing in Zell connects or checks the numbers.
+
+| Condition | Behavior |
+| --- | --- |
+| Link loading | The popup loads integration details from `GET /integrations/aircall/user-connections`. Until they arrive, the button shows **Preparing Aircall link…**. |
+| Link failed | The button changes to **Retry Aircall link**, which refetches the details. It does not resend the invitation. |
+| Integration inactive | If the details report `integration.active: false`, the popup is hidden. |
+| Dismissed | The remembered emails are cleared. The next invitation shows a fresh popup. |
+| Reload or tenant switch | Remembered emails are local state only and are lost. |
+
+The link is `https://dashboard.aircall.io/integrations/hub/<name>/<id>/general`, built from the integration name (lowercased, spaces replaced with `_`) and ID.
 
 ## Permissions and Seat Limits
 
 All invitation endpoints require authentication and an admin role (`ADMIN` or `INTERNAL_TOOL_ADMIN`). `TEAM_LEAD` alone cannot list, create, revoke, or resend invitations, even though the settings navigation includes team pages for team leads.
 
-The invitation form exposes **User** and **Admin** only. Other platform roles listed above are not invitation options in this UI. Candidate invitations belong to the separate [Hiring workflow](/guides/hiring-module).
+The invitation form exposes **User**, **Team Lead**, and **Admin**. Other platform roles listed above are not invitation options in this UI. Candidate invitations belong to the separate [Hiring workflow](/guides/hiring-module).
 
 Seat usage is the number of regular, non-test `USER` accounts plus unaccepted `USER` invitations in the tenant. The page disables **Invite User** when a configured limit is reached, and the create endpoint also enforces the limit before creating an invitation. This check applies before selecting or processing the invited role.
 
@@ -110,7 +124,8 @@ Verified against the application source on September 10, 2026.
 | --- | --- |
 | Settings entry and team navigation | `zell-frontend/src/components/nav/SidebarFooterActions.tsx`, `zell-frontend/src/components/layouts/SettingsNav.tsx` |
 | Users page and seat-limit button | `zell-frontend/src/app/(auth)/settings/team/(settings)/users/page.tsx` |
-| Invitation form | `zell-frontend/src/components/teamManagement/userManagement/invitedUsers/InviteUserModal.tsx` |
+| Invitation form | `zell-frontend/src/components/teamManagement/userManagement/invitedUsers/InviteUserModal.tsx`, `useInviteUserForm.ts` |
+| Aircall setup popup | `zell-frontend/src/components/teamManagement/userManagement/invitedUsers/AircallInvitationDialog.tsx`, `useAircallInvitationReminder.ts`, `zell-frontend/src/components/teamManagement/userManagement/useUserManagement.ts` |
 | Workspace selection | `zell-frontend/src/components/workspace/WorkspaceFormPicker.tsx` |
 | Pending list and cancellation | `zell-frontend/src/components/teamManagement/userManagement/invitedUsers/InvitationsList.tsx` |
 | Routes and permissions | `zell-backend-ts/src/api/admin/tenant/tenantRouter.ts` |
