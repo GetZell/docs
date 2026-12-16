@@ -61,7 +61,37 @@ All invitation endpoints require authentication and an admin role (`ADMIN` or `I
 
 The invitation form exposes **User**, **Team Lead**, and **Admin**. Other platform roles listed above are not invitation options in this UI. Candidate invitations belong to the separate [Hiring workflow](/guides/hiring-module).
 
-Seat usage is the number of regular, non-test `USER` accounts plus unaccepted `USER` invitations in the tenant. The page disables **Invite User** when a configured limit is reached, and the create endpoint also enforces the limit before creating an invitation. This check applies before selecting or processing the invited role.
+Seat usage is the number of tenant memberships with role `USER` whose user is not a test user, plus unaccepted `USER` invitations in the tenant. See [Full Seats and Role Changes](#full-seats-and-role-changes). The page disables **Invite User** when a configured limit is reached, and the create endpoint also enforces the limit before creating an invitation. This check applies before selecting or processing the invited role.
+
+## Full Seats and Role Changes
+
+User Management shows **Members: `currentSeats`/`seatsLimit` Full Seats** only when the tenant has a seat limit. Both values come from the backend; the frontend does not count rows.
+
+`TenantService.computeCurrentSeats(tenantId)` adds:
+
+- `UserTenantMembership` rows for the tenant with `role = USER` whose user has `isTestUser = false`. The membership's `isActive` flag is not checked.
+- Invitations for the tenant with `acceptedAt = null` and `role = USER`. Expired invitations are not filtered out.
+
+Admins, team leads, internal-tool admins, and assessment candidates add nothing. Seats are counted per membership, so a user who belongs to two tenants as `USER` uses a seat in each. `TenantService.getUserUsage` returns `{ currentSeats, seatsLimit }`, with `seatsLimit: null` when no limit is set.
+
+Both role-edit paths call `MembershipService.setRole`:
+
+| Path | Who |
+| --- | --- |
+| `PUT /admin/users/{userId}/role` | Tenant admins, from the edit-user dialog (User, Team Lead, Admin) |
+| `PATCH /internal-tools/memberships/{membershipId}` | Internal-tool admins |
+
+`setRole` updates the membership role and, in the same transaction, the user's `role` only if the user's primary `tenantId` is that tenant. Editing a secondary-tenant membership leaves the user's primary role alone but still changes that tenant's seat count. There is no backfill of older user and membership roles that disagree.
+
+### Usage Refresh
+
+`invalidateTenantUserUsage` invalidates both `['tenant-user-usage']` (`GET /tenant/user-usage`) and `['internal-tenant-user-usage']` (`GET /internal-tools/tenants/{tenantId}/user-usage`). It runs after a successful `useUpdateUserRole`, `useUpdateMembership`, `useDeleteUser`, or `useToggleTestUser`. Creating or deleting an invitation refreshes only `['tenant-user-usage']`. A refresh only reloads the count; it does not repair stored roles.
+
+### Seat Disagreement Checks
+
+- Compare the usage response with the tenant's `USER` memberships and pending `USER` invitations, not with the row count of a table.
+- Check `isTestUser` on each counted user.
+- If a membership and the user's primary `role` disagree, confirm the intended role, then save it again through either role-edit path to sync both.
 
 ## Invitation Lifecycle
 
@@ -131,7 +161,10 @@ Verified against the application source on September 10, 2026.
 | Routes and permissions | `zell-backend-ts/src/api/admin/tenant/tenantRouter.ts` |
 | Creation and duplicate checks | `zell-backend-ts/src/api/admin/tenant/invitations/create/index.ts`, `zell-backend-ts/src/api/admin/tenant/invitations/create/middleware.ts` |
 | Lifecycle and expiry | `zell-backend-ts/src/services/invitation/index.ts` |
-| Seat accounting | `zell-backend-ts/src/services/tenant/index.ts` |
+| Seat accounting | `zell-backend-ts/src/services/tenant/index.ts` (`computeCurrentSeats`, `getUserUsage`) |
+| Role changes | `zell-backend-ts/src/services/membership/index.ts` (`setRole`), `zell-backend-ts/src/services/user/index.ts` (`updateUserRole`), `zell-backend-ts/src/api/internalTools/membership/membershipRouter.ts` |
+| Seat counter and role edit UI | `zell-frontend/src/components/teamManagement/userManagement/UserManagement.tsx`, `zell-frontend/src/components/teamManagement/userManagement/userTable/components/editUserDialog.tsx` |
+| Usage queries and refresh | `zell-frontend/src/hooks/api-hooks/tenants/queries/useTenantUserUsage.ts`, `zell-frontend/src/hooks/api-hooks/internal-tools/queries/useTenantUserUsage.ts`, `zell-frontend/src/hooks/api-hooks/tenants/invalidateTenantUserUsage.ts` |
 | Email callbacks | `zell-backend-ts/prisma/callbacks/invitation.ts` |
 | Invitation acceptance | `zell-backend-ts/src/services/auth/index.ts` |
 | Onboarding call email trigger | `zell-backend-ts/prisma/callbacks/user.ts` |

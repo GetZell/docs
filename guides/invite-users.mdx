@@ -18,6 +18,20 @@ In the German interface, the path is **Einstellungen → Mandanteneinstellungen 
 - The person needs a workspace. If your organization has only one workspace, Zell selects it automatically.
 - Your organization must have capacity under its seat limit. Pending invitations for the **User** role already count toward occupied seats.
 
+## Full Seats
+
+When your organization has a seat limit, User Management shows **Members: used/limit Full Seats** at the top of the page.
+
+| Member or invitation | Full Seats used |
+| --- | --- |
+| Member with the **User** role | 1 |
+| **Team Lead** or **Admin** | 0 |
+| Pending invitation for the **User** role | 1, reserved until it is accepted or removed |
+
+For example, with 2 Admins, 1 User, no pending invitations, and a limit of 5, the page shows **1/5 Full Seats**. Admins and Team Leads still appear in the user list.
+
+When you change a member's role, the count updates after you save. Changing a User to Admin or Team Lead frees a full seat. Changing an Admin or Team Lead to User takes one.
+
 ## Send an Invitation
 
 1. Open **Settings**, choose **Tenant Settings**, then select **Users** under **Team**.
