@@ -37,7 +37,7 @@ The `streakSaved` notification is created when a freeze saves a user's streak. I
 | In-app | Created immediately when the notification job runs. |
 | Email or Slack | Sent from 08:00 inclusive until 18:00 exclusive; outside that window, queued for the next 08:00. |
 
-The window uses the tenant's `notificationPreferences.dailyReviewReminder.timezone`, defaulting to `Europe/Berlin` when no timezone is configured. The delivery handler checks the current local time whenever a job runs, including delayed jobs. If a delayed job executes outside the window, it defers the external delivery again. Requeued jobs contain only external channels, so they do not recreate the in-app notification.
+The window uses the tenant's `notificationPreferences.timezone` (read through `preferredTimezone`), defaulting to `Europe/Berlin` when it is unset. It can be set through `PUT /tenant/notification-preferences`; the settings page has no timezone field. The delivery handler checks the current local time whenever a job runs, including delayed jobs. If a delayed job executes outside the window, it defers the external delivery again. Requeued jobs contain only external channels, so they do not recreate the in-app notification.
 
 Other notification types keep their existing schedules.
 
@@ -63,6 +63,10 @@ Defaults are set in `src/common/utils/envConfig.ts`.
 
 The user callback queues the job with the ID `onboarding-call-<userId>`. The fixed ID stops the same user from getting a second job when both trigger paths fire.
 
+## Hiring Submission Alerts
+
+Completed hiring assessments notify the tenant's configured hiring recipients by Slack direct message or email, following the tenant's default channel, with email as the fallback. An in-app notification is created for recipients who have a Zell account. See [Hiring: Submission Notifications](/internal/features/hiring#submission-notifications).
+
 ## Course Enrollment Notifications
 
 The `enrollment` notification goes out when an `Enrollment` row is created, and when an enrollment's status changes from `CANCELLED` back to `IN_PROGRESS`. Demo tenants are skipped. The job carries the email, Slack and in-app channels: the in-app notification is always created, and the external message goes to Slack or email according to the tenant's default channel, with email as the fallback.
@@ -79,7 +83,7 @@ The `enrollment` notification goes out when an `Enrollment` row is created, and 
 | Streak saved trigger | `zell-backend-ts/prisma/callbacks/userProgress.ts` |
 | Delivery window and channel handling | `zell-backend-ts/src/jobs/handlers/notificationDelivery.ts` |
 | Queue delay option | `zell-backend-ts/src/ports/queuePort.ts` |
-| Delivery timing tests | `zell-backend-ts/src/tests/jobs/streakNotificationDelivery.test.ts` |
+| Delivery timing tests | `zell-backend-ts/src/tests/integration/notifications/quietHours.test.ts` |
 | Onboarding call trigger and job ID | `zell-backend-ts/prisma/callbacks/user.ts` |
 | Onboarding call template and reply-to | `zell-backend-ts/src/notifications/templates/onboardingCall.ts` |
 | Onboarding call email content | `zell-backend-ts/src/emails/OnboardingCall.tsx` |

@@ -6,7 +6,7 @@ icon: "slack"
 
 ## Overview
 
-The Slack integration sends real-time notifications to your team about key events like feedback submissions, course completions, and training reminders. This guide shows you how to connect Zell to your Slack workspace.
+The Slack integration sends real-time notifications to your team about key events like feedback submissions, course enrollments, hiring assessment submissions, and training reminders. This guide shows you how to connect Zell to your Slack workspace.
 
 ## Setup Steps
 
@@ -47,7 +47,7 @@ The Slack integration sends real-time notifications to your team about key event
 
 ## Notification Types
 
-The integration will automatically post notifications to your configured Slack channels for these events:
+When **Preferred Notification Channel** in **Tenant Settings** → **Notifications** is set to **Slack**, Zell sends these notifications as direct messages to each person, matched by email address. If a Slack message can't be delivered, Zell sends an email instead.
 
 <CardGroup cols={2}>
   <Card title="Feedback Submitted" icon="comment">
@@ -65,8 +65,12 @@ The integration will automatically post notifications to your configured Slack c
   <Card title="Training Reminders" icon="bell">
     Automated reminders for upcoming training sessions
   </Card>
+
+  <Card title="Hiring Assessments" icon="user">
+    When a candidate completes an assessment, with a button to review the submission. See [Hiring Module](/guides/hiring-module).
+  </Card>
 </CardGroup>
 
 <Note>
-  Streak-saved notifications, sent when a streak freeze is used, are delivered by email or Slack from **08:00 until before 18:00**. Notifications outside these hours wait until the next **08:00**, using your tenant's daily review reminder timezone or **Europe/Berlin** if none is configured. In-app notifications appear immediately. This timing applies only to streak-saved notifications.
+  Streak-saved notifications, sent when a streak freeze is used, are delivered by email or Slack from **08:00 until before 18:00**. Notifications outside these hours wait until the next **08:00**, in your tenant's timezone (**Europe/Berlin** unless a different one is set). In-app notifications appear immediately. This timing applies only to streak-saved notifications.
 </Note>

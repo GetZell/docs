@@ -34,6 +34,33 @@ In Hiring Reports, recording controls operate inline. Clicking another cell in t
 
 If clicking play opens the call analysis page, check that the `bucketUrl` column in `zell-frontend/src/components/hiring/reports/AssessmentCallsTable.tsx` has `meta: { interactive: true }`. The shared table in `zell-frontend/src/components/react-table/table.tsx` uses this metadata to place the recording cell above the row's navigation overlay, allowing the player to receive clicks (ZELL-1017).
 
+## Submission Notifications
+
+When an assessment invitation's status changes to `COMPLETED`, the `assessmentInvitation` callback loads the candidate, assessment and tenant. Missing records and demo tenants send nothing, and an unchanged status does not fire again.
+
+- The candidate gets a completion confirmation by email (`hiringSubmissionCompletion`).
+- An `ASSESSMENT_COMPLETED` workflow event is emitted.
+- Admin alerts use `Tenant.notificationPreferences.hiring`: `enabled` must be `true` and `recipients` must have at least one email. Otherwise no admin alert is sent; the candidate confirmation still goes out.
+
+Each recipient gets a `hiringSubmissionAdminNotification` job with the email, Slack and in-app channels. It carries the candidate's name (or email when the name is empty), the assessment name, and `submissionUrl` (`/admin/hiring/submission/{invitationId}`).
+
+| Situation | External delivery |
+| --- | --- |
+| `notificationPreferences.defaultChannel` is `SLACK` and `integrations.slack.accessToken` exists | Slack direct message to the recipient's email, with a **Review Submission** button. |
+| Default channel is `EMAIL` or unset | Email. |
+| Slack preferred but no access token | Email. |
+| Slack send reports failure | Email fallback. |
+
+The in-app notification ("New Submission") is created first and only when the recipient email belongs to a Zell user. Failures there are logged as "Failed to create dashboard notification" and don't block external delivery.
+
+Troubleshooting:
+
+- **No admin alert:** check that the invitation reached `COMPLETED`, the tenant is not a demo, and hiring notifications are enabled with recipients.
+- **Email instead of Slack:** check the tenant's default channel and Slack token, then the notification-delivery logs for a failed Slack send.
+- **No in-app alert:** check that the recipient email belongs to a Zell user.
+
+Source: `zell-backend-ts/prisma/callbacks/assessmentInvitation.ts`, `src/notifications/templates/hiring.ts`, `src/lib/slack/templates/hiring.ts`, `src/jobs/handlers/notificationDelivery.ts` (`resolveChannel`), `src/notifications/dashboard.ts`, `src/notifications/deepLinks.ts` (`buildSubmissionPath`).
+
 ## Current Documentation Status
 
 This internal page should eventually add implementation details beyond the public [Hiring Module guide](/guides/hiring-module), including candidate permissions, assessment lifecycle, and reporting logic.
