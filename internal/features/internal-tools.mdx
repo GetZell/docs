@@ -28,6 +28,21 @@ Internal Tools are restricted surfaces for Zell operators and internal admins. T
   </Card>
 </CardGroup>
 
+## Demo Tenant Creation
+
+Internal admins create demo tenants on **Internal Tools** → **Demo tenants** (`POST /internal-tools/tenant-blueprints`, `requireInternalAdmin`). Each tenant is seeded from the blueprint files in `zell-backend-ts/scripts/tenant-blueprint/`, gets `isDemo = true` and every feature. Notification callbacks such as course enrollment, task assignment and hiring invitation messages skip demo tenants.
+
+| Language option | Result |
+| --- | --- |
+| A single locale (for example English, English – Agency, German, Spanish, French, Italian) | One `Default` workspace seeded from that locale's blueprint. |
+| Regions (USA · Germany · France) | One tenant with three workspaces, `USA`, `Germany` and `France`, seeded from `en`, `de` and `fr`. Each region has its own reps, scorecards, bots and calls in its language. Shown only when all three locales are available. |
+
+The API accepts `workspaces: [{ name, locale }]` for any mix of available locales. Names must be unique; an unknown locale is rejected. Without `workspaces`, one `Default` workspace is seeded from `locale` (default `en`). The first workspace's blueprint supplies the default tenant name and domain, and the domain must not exist yet.
+
+Each workspace gets its blueprint's groups, users, personas, scorecards, bots, courses, assessments, tasks, calls, collections, dials, coaching focus and user progress. Admin users from a blueprint are created without a workspace, so a regions tenant has one admin per region. The response returns `tenantId`, the first `locale`, the number of `workspaces`, and summed `counts` (including `collections`).
+
+Source: `zell-backend-ts/src/services/tenantBlueprint/index.ts` (`create`, `seedWorkspace`), `src/api/internalTools/tenantBlueprint/tenantBlueprintRouter.ts`, `zell-frontend/src/app/(auth)/internal-tools/demo-tenants/page.tsx`.
+
 ## Demo Tenant Refresh
 
 Refreshing a demo tenant (`POST /internal-tools/tenant-blueprints/{tenantId}/refresh`) prepares it for the next demo:
