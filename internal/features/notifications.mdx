@@ -63,6 +63,15 @@ Defaults are set in `src/common/utils/envConfig.ts`.
 
 The user callback queues the job with the ID `onboarding-call-<userId>`. The fixed ID stops the same user from getting a second job when both trigger paths fire.
 
+## Course Enrollment Notifications
+
+The `enrollment` notification goes out when an `Enrollment` row is created, and when an enrollment's status changes from `CANCELLED` back to `IN_PROGRESS`. Demo tenants are skipped. The job carries the email, Slack and in-app channels: the in-app notification is always created, and the external message goes to Slack or email according to the tenant's default channel, with email as the fallback.
+
+| Channel | Link |
+| --- | --- |
+| In-app | `InAppNotification.deepLink` is `/course/{courseId}`, the learner course page. The notification bell opens it. |
+| Email or Slack | The button uses `courseUrl`, built in the callback as `{FRONTEND_URL}/courses/{courseId}`. The frontend has no route or redirect for that path (only `/courses` and `/course/{courseId}`), so this button does not open the course page. |
+
 ## Source References
 
 | Area | Source |
@@ -74,3 +83,7 @@ The user callback queues the job with the ID `onboarding-call-<userId>`. The fix
 | Onboarding call trigger and job ID | `zell-backend-ts/prisma/callbacks/user.ts` |
 | Onboarding call template and reply-to | `zell-backend-ts/src/notifications/templates/onboardingCall.ts` |
 | Onboarding call email content | `zell-backend-ts/src/emails/OnboardingCall.tsx` |
+| Enrollment trigger and `courseUrl` | `zell-backend-ts/prisma/callbacks/enrollment.ts` |
+| In-app deep links | `zell-backend-ts/src/notifications/deepLinks.ts` |
+| Notification bell | `zell-frontend/src/components/nav/NotificationBell.tsx` |
+| Learner course route | `zell-frontend/src/appRoutes.ts` (`toCoursePage`) |
