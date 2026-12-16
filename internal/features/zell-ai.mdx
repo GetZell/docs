@@ -170,6 +170,41 @@ The frontend still keeps a tool icon and running/done/failed labels for `generat
 - Backend: `src/services/zellAI/coachingInstructions.ts`, `src/services/zellAI/agent.ts`, `src/services/mcp/index.ts`, `src/services/zellAI/reports/index.ts`, `src/services/zellAI/tools/writeTraining.ts` (`set_coaching_focus`), `src/services/zellAI/primitives/queryDatabase/index.ts`, `src/services/zellAI/primitives/queryDatabase/schemaContext.ts`
 - Frontend: `src/components/flare/tools/meta.ts`, `src/messages/{en,de,fr,it}.json`
 
+## Message Feedback
+
+Users can rate a completed assistant response with a thumbs-up or thumbs-down. The buttons sit in the response's action bar next to copy and PDF download. The bar is hidden while the response is running; on older messages it appears on hover.
+
+- The buttons appear only when the message has a stored Langfuse trace ID (`feedbackEnabled` in the messages response).
+- The selected vote is restored after a page refresh.
+- Switching the vote replaces the previous score.
+- If saving fails, the user sees an error toast.
+
+### Trace and Session
+
+A Langfuse **session** groups the whole conversation. Each assistant response has its own **trace**. Feedback scores that response's trace, not the session.
+
+| Message metadata key | Purpose |
+| --- | --- |
+| `_traceId` | The response trace to score. Its presence enables feedback for the message. |
+| `_feedbackValue` | The last submitted value (`1` thumbs-up, `0` thumbs-down), returned to the frontend as `feedback` to restore the selection. |
+
+<Note>
+Messages created before trace IDs were stored cannot be rated. Their traces may exist in the same Langfuse session, but they cannot be mapped back to individual messages.
+</Note>
+
+### API
+
+`PUT /admin/zell-ai/sessions/{sessionId}/messages/{messageId}/feedback` with body `{ "value": 1 }` or `{ "value": 0 }`. The response returns the stored value.
+
+The backend loads the session and message within the caller's tenant. It returns `404` unless the session belongs to the caller, the message is in that session, and the message is an assistant message. A message without `_traceId` returns a validation error. Otherwise it records a Langfuse `BOOLEAN` score named `user-feedback` on the trace and stores `_feedbackValue` on the message.
+
+The score ID is fixed per message (`zell-ai-feedback-{messageId}`), so repeated or switched votes update one score instead of adding new ones.
+
+### Internal Source References
+
+- Backend: `src/api/admin/zellAI/zellAIRouter.ts`, `src/api/admin/zellAI/zellAIMiddleware.ts`, `src/services/zellAI/index.ts` (`submitMessageFeedback`), `src/schemas/zellAISchemas.ts` (`SubmitMessageFeedbackRouteSchema`)
+- Frontend: `src/components/flare/thread/AssistantMessage.tsx`, `src/components/flare/runtime/useFlareThreadRuntime.ts`, `src/components/flare/runtime/messages.ts`, `src/components/flare/runtime/api.ts`
+
 ## Model Picker Defaults
 
 When the Zell AI chat model list loads, the frontend preselects an Opus model when one is available. This is a frontend picker default only; it does not change the backend model list or the backend-declared default.
@@ -186,4 +221,4 @@ Source: `src/hooks/zell-ai/modelSelection.ts`, `src/hooks/zell-ai/useZellAiChat.
 
 ## Current Documentation Status
 
-This page covers scorecard and course creation, rep coaching, and model selection. Chat lifecycle, the full tool catalog, and common support cases still need coverage.
+This page covers scorecard and course creation, rep coaching, message feedback, and model selection. Chat lifecycle, the full tool catalog, and common support cases still need coverage.
