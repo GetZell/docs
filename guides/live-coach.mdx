@@ -4,11 +4,11 @@ description: "Zell listens to your call and shows you what to say next"
 icon: "headset"
 ---
 
-The live coach sits on top of your call. It listens to both sides, shows you what to say when it can help, and ticks off your playbook as you go.
+The live coach sits at the top of your screen while you call. It listens to both sides, shows you what to say when it can help, and ticks off your playbook as you go.
 
 <img
   src="/images/live-coach/hero.png"
-  alt="The live coach on top of a call, with a line to say on the left and the playbook on the right"
+  alt="The live coach at the top of the screen, with a line to say on the left and the playbook on the right"
   style={{ borderRadius: '0.75rem', border: '1px solid rgba(128, 128, 128, 0.25)' }}
 />
 
@@ -18,21 +18,41 @@ It's part of **Zell Assistant**, the Zell app for Mac and Windows, and works wit
 
 <Steps>
   <Step title="Download the app">
-    Open the [download page](https://github.com/GetZell/zell-desktop-releases/releases/latest) and pick the file for your computer.
+    <CardGroup cols={3}>
+      <Card title="Mac, Apple chip" icon="apple" href="https://getzell.com/download/mac">
+        M1 or newer
+      </Card>
 
-    <img
-      src="/images/live-coach/download.png"
-      alt="The list of files with the ones for Mac with Apple chip, Windows and Mac with Intel chip highlighted"
-      style={{ borderRadius: '0.75rem', border: '1px solid rgba(128, 128, 128, 0.25)', width: '100%', maxWidth: '380px' }}
-    />
+      <Card title="Mac, Intel chip" icon="apple" href="https://getzell.com/download/mac-intel">
+        Older Macs
+      </Card>
 
-    Not sure? On your Mac, click the Apple logo → **About This Mac**. M1 or higher is an Apple chip. You need macOS 14.2 or newer.
+      <Card title="Windows" icon="windows" href="https://getzell.com/download/windows">
+        Windows PCs
+      </Card>
+    </CardGroup>
+
+    Not sure which Mac you have? Click the Apple logo → **About This Mac**. If the chip starts with Apple, take the first one. You need macOS 14.2 or newer.
   </Step>
 
   <Step title="Install it">
-    **Mac:** open the file and drag Zell Assistant into **Applications**.
+    **Mac:** open the file and drag Zell Assistant into **Applications**. Then open it from there.
 
     **Windows:** open the file. If Windows shows a warning, click **More info** → **Run anyway**.
+  </Step>
+
+  <Step title="On a Mac, let Zell hear the call">
+    Click **Allow** next to each one, then **Continue**. Windows doesn't ask.
+
+    - **Microphone**: your side of the call.
+    - **System audio**: the other person. Your Mac may quit and reopen Zell when you turn it on.
+    - **Accessibility** (optional): lets the coach start by itself when you call from HubSpot or Aircall in Chrome.
+
+    <img
+      src="/images/live-coach/permissions.png"
+      alt="The Let Zell hear both sides screen with Microphone, System audio and Accessibility"
+      style={{ borderRadius: '0.75rem', border: '1px solid rgba(128, 128, 128, 0.25)', width: '100%', maxWidth: '420px' }}
+    />
   </Step>
 
   <Step title="Sign in">
@@ -46,87 +66,92 @@ It's part of **Zell Assistant**, the Zell app for Mac and Windows, and works wit
   </Step>
 </Steps>
 
-The app isn't in the Dock. Find the **Z** in your Mac's menu bar, or next to the clock on Windows.
-
-<img
-  src="/images/live-coach/tray.png"
-  alt="The Zell icon in the Mac menu bar, highlighted, with its menu open"
-  style={{ borderRadius: '0.75rem', border: '1px solid rgba(128, 128, 128, 0.25)', width: '100%', maxWidth: '400px' }}
-/>
-
-## Start a call
-
-<img
-  src="/images/live-coach/free-call.png"
-  alt="The Free call tab with four playbooks, the name field and the Go live with coach button, numbered 1 to 4"
-  style={{ borderRadius: '0.75rem', border: '1px solid rgba(128, 128, 128, 0.25)' }}
-/>
-
-1. Open **Free call**.
-2. Pick the playbook for this call.
-3. Type who you're calling, if you know.
-4. Click **Go live with coach**, then call the way you always do.
-
-The first time, your Mac asks for the microphone (you) and system audio (the other person). Allow both.
+Zell isn't in the Dock. Find the **Z** in your Mac's menu bar, or next to the clock on Windows. It opens when you log in to your computer and waits there for your calls.
 
 <Warning>
   Wear headphones. Otherwise your microphone hears the other person too, and the coach mixes up who said what.
 </Warning>
 
-On a Mac, Zell also notices when a call starts. Click the notification and the coach starts with your last playbook.
+## Start a call
+
+### It starts by itself (Mac)
+
+Call from **HubSpot** or **Aircall** and the coach starts on its own, with the playbook you used last. In Chrome, this needs the **Accessibility** permission. You can add other dialers in [Settings](#settings).
+
+For any other call, like Zoom or Teams, Zell asks first. Pick a playbook and click **Start**. If you do nothing, the card goes away and the call isn't coached.
+
+<img
+  src="/images/live-coach/detected.png"
+  alt="The Call detected card with a playbook to pick and the buttons Start and Not now"
+  style={{ borderRadius: '0.75rem', border: '1px solid rgba(128, 128, 128, 0.25)', width: '100%', maxWidth: '300px' }}
+/>
+
+### Start it yourself (Mac and Windows)
+
+<img
+  src="/images/live-coach/free-call.png"
+  alt="The Free call tab with four playbooks and the Go live with coach button, numbered 1 to 3"
+  style={{ borderRadius: '0.75rem', border: '1px solid rgba(128, 128, 128, 0.25)' }}
+/>
+
+1. Open **Free call**.
+2. Pick the playbook for this call. If there's only one, Zell uses it.
+3. Click **Go live with coach**, then call the way you always do.
+
+Or click the **Z** and choose **Start coaching**. On Windows, right-click it.
 
 ## During the call
 
+The coach appears at the top of your screen once the other person speaks. It stays small and shows the playbook steps you still have to cover.
+
+<img
+  src="/images/live-coach/shut.png"
+  alt="The small coach at the top of the screen with the stop button, the timer, two sound meters and four open playbook steps"
+  style={{ borderRadius: '0.75rem', border: '1px solid rgba(128, 128, 128, 0.25)', width: '100%', maxWidth: '520px' }}
+/>
+
+When it can help, it opens with a whisper:
+
 <img
   src="/images/live-coach/during.png"
-  alt="The live coach during a call with the tip, the playbook and the buttons numbered 1 to 6"
+  alt="The open coach with the whisper, the playbook, the Next call button and the stop button numbered 1 to 4"
   style={{ borderRadius: '0.75rem', border: '1px solid rgba(128, 128, 128, 0.25)' }}
 />
 
-1. **Your tip**: the move in blue, then a line you can say.
-2. **Your playbook**: done steps get a tick, the next one is highlighted.
-3. **Mute**: the coach stops hearing you. The other person still hears you.
-4. **Hide**: press `⌘\` (`Ctrl+\` on Windows). Press it again to bring the coach back.
-5. **Next call**: saves this call and starts the next one with the same playbook.
-6. **Stop**: ends the coaching. You hang up in your calling app.
+1. **Whisper**: the move in blue, then a line you can say.
+2. **Playbook**: done steps get a tick, the next one is highlighted.
+3. **Next call**: saves this call and starts the coach for the next one.
+4. **Stop**: ends the coaching. You hang up in your calling app.
 
-Tips only come up when the coach can help. Some calls get a few, some get none. Press `Esc` to close a tip. Drag the coach to move it.
+Some calls get a few whispers, some get none.
 
-<Warning>
-  If you share your whole screen, the other person can see the coach. Share one window instead, or hide the coach.
-</Warning>
+- **Close a whisper**: press `Esc`.
+- **Hide the coach**: press `⌥H` on a Mac or `Ctrl+\` on Windows. Press it again to bring it back.
+- **Move it**: drag it anywhere. Double-click its top bar to send it back.
+
+<Note>
+  The coach is hidden from people you share your screen with. Try it once with a colleague before an important call. You can turn this off in [Settings](#settings).
+</Note>
 
 ## End the call
 
-When the call seems to be over, Zell asks. It never ends it for you.
+Just hang up. On a Mac, Zell sees that the call is over and stops by itself. On Windows, it stops after you say goodbye or after a minute of silence. You can also click stop.
+
+After calls longer than two minutes, Zell asks how it did:
 
 <img
-  src="/images/live-coach/call-over.png"
-  alt="The question Looks like the call is over. End it? with the Yes, end it button highlighted"
-  style={{ borderRadius: '0.75rem', border: '1px solid rgba(128, 128, 128, 0.25)' }}
+  src="/images/live-coach/recap.png"
+  alt="The question How did we do? with a thumbs up and a thumbs down"
+  style={{ borderRadius: '0.75rem', border: '1px solid rgba(128, 128, 128, 0.25)', width: '100%', maxWidth: '520px' }}
 />
 
-Then you see how it went:
-
-<img
-  src="/images/live-coach/summary.png"
-  alt="The page after a call with the numbers, the script, a tip in the transcript, the feedback button and the next call button numbered 1 to 5"
-  style={{ borderRadius: '0.75rem', border: '1px solid rgba(128, 128, 128, 0.25)' }}
-/>
-
-1. **Numbers**: cues fired is how many tips you got, script hit is how many playbook steps you covered.
-2. **Script**: what you covered and what you missed.
-3. **Transcript**: with every tip where it came up.
-4. **Share feedback**: tell us if the coach helped. We get your score, the transcript and the tips.
-5. **Next call**: same playbook again.
-
-You see this page once, right after the call.
+A thumbs down lets you tell us what to do better. Your answer goes to the Zell team with the transcript and the whispers. If you don't click anything, it closes after ten seconds.
 
 ## Call queue
 
-Do you have call tasks in HubSpot? **Call queue** lines up the ones due today or earlier. Zell dials with Aircall, coaches you, and saves the result in HubSpot.
+Do you have call tasks in HubSpot? **Call queue** lines up the ones due today. Zell dials with Aircall, coaches you, and saves the result in HubSpot. Overdue tasks stay in HubSpot.
 
-A Zell admin connects HubSpot once, in **Settings** → **Tenant Settings** → **Integrations**. Your email has to be the same in Zell, HubSpot and Aircall.
+A Zell admin [connects HubSpot](/guides/hubspot-integration) once. Your email has to be the same in Zell, HubSpot and Aircall.
 
 Sign in to Aircall once, then quit the Aircall app so calls don't ring twice.
 
@@ -150,24 +175,24 @@ Sign in to Aircall once, then quit the Aircall app so calls don't ring twice.
 4. **Call**: Aircall dials and the coach starts. Without Aircall, your computer's phone app dials.
 5. **Add people**: call your own list too.
 
-On Aircall calls, the mute button also mutes you for the other person, and stop hangs up.
+If a person has more than one number, click the number to pick another. On Aircall calls, the coach's stop button also hangs up.
 
 ### Save the result
 
 <img
   src="/images/live-coach/queue-end.png"
-  alt="The page after a queue call with the outcome, the task, the note and the next call button numbered 1 to 4"
-  style={{ borderRadius: '0.75rem', border: '1px solid rgba(128, 128, 128, 0.25)' }}
+  alt="The coach after a queue call with the outcome, the task, the note and the next call button numbered 1 to 4"
+  style={{ borderRadius: '0.75rem', border: '1px solid rgba(128, 128, 128, 0.25)', width: '100%', maxWidth: '620px' }}
 />
 
 1. Pick the outcome.
-2. Close the task, keep it open, or pick a day to call again.
+2. Close the task, keep it open, or pick a day to call again. If you don't choose, it stays open.
 3. Add a note for the contact, if you like.
-4. Call the next person. Zell saves everything to HubSpot. The outcome can take ten minutes to show up there.
+4. Call the next person, or go back to the queue. Zell saves everything to HubSpot. The outcome can take ten minutes to show up there.
 
 ### Call your own list
 
-Click **+** and pick a CSV file with one person and phone number per row. Everything else in the file, like the company or a goal, goes on the card.
+Click **+** and pick a CSV file with one person and phone number per row. Everything else in the file, like the company or a goal, goes on the card. The list stays on your computer and can have up to 1,000 people.
 
 <img
   src="/images/live-coach/import.png"
@@ -175,34 +200,50 @@ Click **+** and pick a CSV file with one person and phone number per row. Everyt
   style={{ borderRadius: '0.75rem', border: '1px solid rgba(128, 128, 128, 0.25)', width: '100%', maxWidth: '420px' }}
 />
 
-## Record a call
+## Settings
+
+Click the **Z** → **Settings…**, or **Settings** at the top right of the app. Changes apply right away, even during a call.
 
 <img
-  src="/images/live-coach/record-options.png"
-  alt="The upload switch and the Record only button numbered 1 and 2"
-  style={{ borderRadius: '0.75rem', border: '1px solid rgba(128, 128, 128, 0.25)' }}
+  src="/images/live-coach/settings.png"
+  alt="The Settings window on a Mac"
+  style={{ borderRadius: '0.75rem', border: '1px solid rgba(128, 128, 128, 0.25)', width: '100%', maxWidth: '420px' }}
 />
 
-1. Turn this on to also send the recordings of your coached calls to Zell.
-2. Record without the coach. The recording goes to Zell when you stop.
+- **Show**: whispers, the checklist, or both.
+- **Keep full size when undocked**: the coach stays open after you move it.
+- **Hide from screen sharing**: on by default.
+- **Generic suggestions**: tips for any call, like "Slow down" when you talk very fast. Off by default.
+- **Auto-start for** (Mac): the dialers the coach starts with by itself. Yours isn't listed? Type its name.
+- **Ask about other calls** (Mac): turn it off if you don't want the **Call detected** card.
+- **Undo when a call ends**: gives you eight seconds to carry on when Zell thinks a call is over. Off by default.
+- **Open at login**: Zell opens when you log in to your computer.
 
 ## If something doesn't work
 
 <AccordionGroup>
   <Accordion title="The coach doesn't hear me, or the other person">
-    Look at the two small meters next to the timer: blue is you, gray is the other person. If one never moves on a Mac, open **System Settings** → **Privacy & Security**, turn on Zell Assistant under **Microphone** and **Screen & System Audio Recording**, then quit and reopen Zell.
+    Look at the two small meters: blue is you, gray is the other person. If one never moves on a Mac, open Zell's **Settings** and check that **Microphone** and **System audio** say **Allowed**.
   </Accordion>
 
-  <Accordion title="The dot at the top left is orange">
+  <Accordion title="The coach doesn't start by itself">
+    This works on a Mac only. Open Zell's **Settings** and check that your dialer is ticked under **Auto-start for**. If you call in Chrome, **Accessibility** has to say **Allowed** too.
+  </Accordion>
+
+  <Accordion title="I can't find the coach">
+    It appears once the other person speaks. If it's still not there, press `⌥H` (`Ctrl+\` on Windows), or click the **Z** → **Open Zell**.
+  </Accordion>
+
+  <Accordion title="The coach stopped in the middle of a call">
+    Turn on **Undo when a call ends** in Zell's **Settings**. Next time you can click **Resume**.
+  </Accordion>
+
+  <Accordion title="The dot next to the timer is orange">
     The connection dropped and Zell is getting it back. If it says **stream lost**, stop and start again.
   </Accordion>
 
   <Accordion title="There's no playbook to pick">
-    Your company doesn't have one for the live coach yet. Ask your Zell contact.
-  </Accordion>
-
-  <Accordion title="I can't find the coach">
-    It may be hidden: press `⌘\` (`Ctrl+\` on Windows). Or open Zell Assistant again, like any other app.
+    With only one playbook, Zell uses it without asking. If you can't click **Go live with coach**, your company doesn't have one for the live coach yet. Ask your Zell contact.
   </Accordion>
 
   <Accordion title="I can't sign in to Aircall">
@@ -210,10 +251,10 @@ Click **+** and pick a CSV file with one person and phone number per row. Everyt
   </Accordion>
 
   <Accordion title="HubSpot doesn't know me, or has to be reconnected">
-    Ask a Zell admin. Either no HubSpot user has your Zell email, or HubSpot has to be connected again in **Integrations**. Until then you can call your own list.
+    Ask a Zell admin. Either no HubSpot user has your Zell email, or HubSpot has to be [connected again](/guides/hubspot-integration). Until then you can call your own list.
   </Accordion>
 </AccordionGroup>
 
 <Note>
-  Tips are written by AI and can be wrong. Check anything important before you say it.
+  Whispers are written by AI and can be wrong. Check anything important before you say it.
 </Note>
